@@ -67,6 +67,7 @@ dotdrift status
 ```text
 profile/
 ├── dotdrift.toml
+├── .ignore                     # optional gitignore rules (valid at any directory level)
 ├── modules/
 │   └── <id>/
 │       ├── module.toml

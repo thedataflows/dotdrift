@@ -11,6 +11,7 @@ timestamp: 2026-07-14T00:00:00Z
 ```
 profile/
 ├── dotdrift.toml
+├── .ignore                  # optional gitignore rules (valid at any level)
 ├── modules/
 │   └── <id>/
 │       ├── module.toml
@@ -137,7 +138,7 @@ cache_token = "MISE_CACHE_TOKEN"
 db_password = { env = "DB_PASSWORD", description = "prod db", allow_empty = true }
 
 [dotfiles]
-# Whole-file entries: source + mode.
+# Whole-file entries: source + mode (optional defaults = true on host/user layers).
 "~/.bashrc" = { source = ".bashrc", mode = "symlink" }
 "~/.config/nvim" = { source = "nvim", mode = "symlink-each" }
 "~/.config/app/config.toml" = { source = "config.toml", mode = "copy" }

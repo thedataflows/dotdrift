@@ -23,20 +23,25 @@ with reason `requires root (run with sudo)` in the `modules` listing, and
 
 | Kind | Resolution |
 |------|------------|
-| Dotfiles target path | User entry wins; lower layers dropped for that target |
+| Dotfiles target path | Higher layer wins by default (`user > host > base`); unmentioned lower-layer targets survive. With `defaults = true` on a host or user entry, lower layers apply first (`base -> host -> user`) and the higher layer overrides matching files on top (`symlink-each`, directory `copy`/`template`). `defaults = true` on base is a resolve error; explicit `defaults = false` on base logs a warning (issue 0165) |
 | Dotfiles target path across modules | **Error at resolve time** — two selected modules claiming the same target fail naming the target and both modules (would emit a duplicate-key `mise.toml`) |
 | Dotfiles edit entry (`<file>/<id>`) | User entry wins **per edit id** on a file; other edit ids on the same file survive (the map key is the full `<file>/<id>`) |
 | Edit entry vs whole-file on same file | **Error at resolve time** — mise refuses edits through a managed symlink; fail naming both modules and the file |
-| File tree same relative path | User > host > module |
+| File tree same relative path | Base declarations search `user > host > base` (file-only overlays). Host and user declarations resolve within their own layer (and user over host) and never fall back to base. Missing, broken-symlink, or permission-denied sources fail at resolve time (issue 0165) |
 | Packages present/absent | Higher layer wins; absent can cancel present |
 | Tools map keys | Higher layer wins |
+| Secrets map keys | Higher layer wins per secret name |
+| Hooks (`pre`, `post`) | **Appends in order** (`base -> host -> user`); never overridden or deduplicated |
 | `modules.disable` | **Union** across layers (any disable sticks; no silent re-enable in v0.1) |
 | Module `disabled` property | **Union** across layers — same semantics as `modules.disable` |
 | `when` filters | Evaluated on module; fail → not selected |
 | Module `scope`, `description` | **Representative layer only** (base preferred by discovery order); overlay declarations are ignored |
+| `systemd.units.<name>` | **Whole-entry by name**: higher layer replaces lower layer |
+| `services.<name>` | **Whole-entry by name**: higher layer replaces lower layer |
 | `mounts.<name>` | **Whole-entry by name**: higher layer's entry fully replaces the lower layer's (like dotfiles per-target); no field-level merge |
 | `smb.shares.<name>` | **Whole-entry by name**, same as mounts |
 | `smb` scalars (`group`, `users`, `avahi`) | **Replace when set**: a higher layer's non-empty value (or present `avahi` key) replaces; unset keys leave the lower value. `users` replaces wholesale — never appended (contrast: hooks append) |
+| `.ignore` files | Gitignore-compatible rules at any directory level (`root -> ... -> subdir`); deeper `.ignore` overrides shallower `.ignore`. Excludes modules from discovery and files from directory deployment, drift, orphans, onboard, and input hashing (issue 0166) |
 
 # Overlay-only modules (ADR-0001)
 

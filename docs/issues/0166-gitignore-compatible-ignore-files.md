@@ -15,7 +15,7 @@ timestamp: 2026-12-10T00:00:00Z
 - **Assignee**: lead
 - **Related**: [issue 0165](0165-dotfile-source-validation-and-defaults.md), [profile layout](../product/profile-layout.md)
 - **Related code**: [`internal/ignore/`](../../internal/ignore/), [`internal/profile/`](../../internal/profile/), [`internal/resolve/`](../../internal/resolve/), [`internal/mise/`](../../internal/mise/), [`internal/drift/`](../../internal/drift/), [`internal/onboard/`](../../internal/onboard/)
-- **Closing commits**: none
+- **Closing commits**: fe2cc13
 
 ## Summary
 

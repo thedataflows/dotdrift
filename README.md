@@ -154,7 +154,7 @@ scope = "system"
 
 A single `dotdrift apply` covers both scopes. User dotfiles apply as usual; system dotfiles converge in a `dotfiles-system` step that pre-checks whether every system target is user-writable, and elevates via `sudo` when any target is not writable.
 
-Every dotfile operation creates the parent directory of its target when it does not exist — at either scope, for every mode (`symlink`, `symlink-each`, `copy`, `template`), and for edit entries (the parent of the edited file).
+Every dotfile operation creates the parent directory of its target when it does not exist — at either scope, for every mode (`symlink`, `symlink-each`, `copy`, `template`), and for edit entries (the parent of the edited file). For `mode = "copy"`, symlink sources (single files and file symlinks inside copied directories) are followed and written as regular files.
 
 On host or user layers, a `[dotfiles]` entry can set `defaults = true` (default `false`) to apply lower-layer dotfiles first (`base` -> `host` -> `user`) and override matching files on top (for `symlink-each` and directory `copy`). Place gitignore-compatible `.ignore` files at any directory level in a profile to exclude modules or files from discovery, directory deployment, drift checks, orphan scans, and onboard adoption.
 

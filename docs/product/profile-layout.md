@@ -309,6 +309,10 @@ public = false
       unrecognized mode, so dotdrift fails loudly instead.
       `symlink-each` requires the source to be a directory; each file inside it
       is symlinked individually into the target directory.
+      `copy` follows symlink sources (both single files and file symlinks
+      inside a copied directory) and writes the target's content as a regular
+      file; resolve, input hashing, drift, and diff follow symlinks the same
+      way.
     - `defaults`: optional boolean (`false` when omitted), valid on host and
       user layers only (issue 0165). When `true`, lower-layer dotfiles for
       that target apply first (`base` -> `host` -> `user`) and the current

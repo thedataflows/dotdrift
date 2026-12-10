@@ -10,13 +10,14 @@ import (
 )
 
 // CheckConfD lists the files in dir (mise's global conf.d) that the plan
-// does not manage, for information (issue 0139). A file is managed when
-// it is the snippet the plan writes: <module>.toml for a module with
-// resolved tools. Everything else is Unmanaged — a user file, or a
-// dotdrift snippet whose module is not in this plan. Apply never
-// deletes in conf.d (issue 0138), so this list is how stale snippets
-// surface. A missing or unreadable directory lists nothing.
-func CheckConfD(plan *resolve.Plan, dir string) []Finding {
+// does not manage, for information (issue 0139). A file is managed when it
+// is <id>.toml for a module with tools in the plan, or for an active module
+// that the module filter excluded (extraManaged, issue 0167). Everything
+// else is Unmanaged — a user file, or a dotdrift snippet whose module is
+// not active. Apply never deletes in conf.d (issue 0138), so this list is
+// how stale snippets surface. A missing or unreadable directory lists
+// nothing.
+func CheckConfD(plan *resolve.Plan, dir string, extraManaged []string) []Finding {
 	if plan == nil || dir == "" {
 		return nil
 	}
@@ -25,6 +26,9 @@ func CheckConfD(plan *resolve.Plan, dir string) []Finding {
 		if len(tools) > 0 {
 			managed[filepath.Base(mod)+".toml"] = true
 		}
+	}
+	for _, mod := range extraManaged {
+		managed[filepath.Base(mod)+".toml"] = true
 	}
 	entries, err := os.ReadDir(dir) // sorted by file name
 	if err != nil {

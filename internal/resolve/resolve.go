@@ -171,19 +171,17 @@ func Resolve(p *profile.Profile, f *facts.Facts) (*Plan, error) {
 			return nil, fmt.Errorf("module %s: unknown scope %q (valid: user, system)", m.ID, m.Config.Scope)
 		}
 
-		basePath := filepath.Join(p.Root, "modules", dir)
+		basePath, hostPath, userPath := layerPaths(p.Root, f, dir)
 		baseCfg, err := loadModuleConfig(basePath)
 		if err != nil {
 			return nil, fmt.Errorf("module %s: base layer %s: %w", m.ID, basePath, err)
 		}
 		base := layerConfig{name: "base", path: basePath, cfg: baseCfg}
-		hostPath := filepath.Join(p.Root, "hosts", f.Hostname, "modules", dir)
 		hostCfg, err := loadModuleConfig(hostPath)
 		if err != nil {
 			return nil, fmt.Errorf("module %s: host overlay %s: %w", m.ID, hostPath, err)
 		}
 		host := layerConfig{name: "host", path: hostPath, cfg: hostCfg}
-		userPath := filepath.Join(p.Root, "users", f.Username, "modules", dir)
 		userCfg, err := loadModuleConfig(userPath)
 		if err != nil {
 			return nil, fmt.Errorf("module %s: user overlay %s: %w", m.ID, userPath, err)
@@ -296,6 +294,48 @@ func Resolve(p *profile.Profile, f *facts.Facts) (*Plan, error) {
 	plan.Tools.ToolModules = toolIn
 
 	return plan, nil
+}
+
+// layerPaths returns the base, host overlay, and user overlay directories of
+// the module directory dir. An overlay path is "" when f lacks the hostname
+// or username that locates it.
+func layerPaths(root string, f *facts.Facts, dir string) (base, host, user string) {
+	base = filepath.Join(root, "modules", dir)
+	if f != nil && f.Hostname != "" {
+		host = filepath.Join(root, "hosts", f.Hostname, "modules", dir)
+	}
+	if f != nil && f.Username != "" {
+		user = filepath.Join(root, "users", f.Username, "modules", dir)
+	}
+	return base, host, user
+}
+
+// FilteredToolModules returns the IDs of filtered-out modules whose base,
+// host, or user layer declares tools. Filtered-out modules are still active,
+// so status keeps their conf.d snippets managed. Best effort: a layer that
+// cannot be read or decoded is skipped (issue 0167).
+func FilteredToolModules(p *profile.Profile, f *facts.Facts) []string {
+	if p == nil || p.Root == "" {
+		return nil
+	}
+	var out []string
+	for _, s := range p.Skipped {
+		if s.Reason != profile.FilterReason {
+			continue
+		}
+		base, host, user := layerPaths(p.Root, f, filepath.Base(s.Module.Path))
+		for _, layer := range []string{base, host, user} {
+			if layer == "" {
+				continue
+			}
+			cfg, err := loadModuleConfig(layer)
+			if err == nil && len(cfg.Tools) > 0 {
+				out = append(out, s.Module.ID)
+				break
+			}
+		}
+	}
+	return out
 }
 
 // Fingerprint returns a stable, human-readable string that identifies the

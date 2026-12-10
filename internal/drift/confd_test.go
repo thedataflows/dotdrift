@@ -38,7 +38,7 @@ func TestCheckConfD_listsUnmanagedFiles(t *testing.T) {
 	}
 	require.NoError(t, os.MkdirAll(filepath.Join(dir, "subdir"), 0o755))
 
-	fs := drift.CheckConfD(confdPlan(), dir)
+	fs := drift.CheckConfD(confdPlan(), dir, nil)
 
 	require.Len(t, fs, 3, "the managed snippet and the subdirectory are not listed")
 	for _, f := range fs {
@@ -54,9 +54,31 @@ func TestCheckConfD_listsUnmanagedFiles(t *testing.T) {
 	require.Contains(t, fs[2].Detail, "delete")
 }
 
+// Filtered status (issue 0167): the caller names the active modules that
+// the plan leaves out. Their snippets stay managed; everything else is
+// still listed.
+func TestCheckConfD_extraManagedKeepsSnippetsManaged(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"shell.toml": testMarker + "[tools]\nnode = \"22\"\n", // managed: in the plan
+		"dev.toml":   testMarker + "[tools]\ngo = \"1.25\"\n", // managed: named by the caller
+		"stale.toml": testMarker + "[tools]\ngo = \"1.24\"\n", // dotdrift's, no active owner
+		"mine.toml":  "[tools]\npython = \"3.12\"\n",          // user file
+	}
+	for name, content := range files {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+	}
+
+	fs := drift.CheckConfD(confdPlan(), dir, []string{"dev"})
+
+	require.Len(t, fs, 2, "dev.toml is managed through extraManaged")
+	require.Equal(t, "conf.d/mine.toml", fs[0].Item)
+	require.Equal(t, "conf.d/stale.toml", fs[1].Item)
+}
+
 func TestCheckConfD_missingDirAndNilPlan(t *testing.T) {
-	require.Nil(t, drift.CheckConfD(confdPlan(), filepath.Join(t.TempDir(), "nope")))
-	require.Nil(t, drift.CheckConfD(nil, t.TempDir()))
+	require.Nil(t, drift.CheckConfD(confdPlan(), filepath.Join(t.TempDir(), "nope"), nil))
+	require.Nil(t, drift.CheckConfD(nil, t.TempDir(), nil))
 }
 
 func TestRender_unmanagedFindingsAreNotDrift(t *testing.T) {

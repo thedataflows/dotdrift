@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-10
+
+* **Feat (dotfiles, issue [0165](issues/0165-dotfile-source-validation-and-defaults.md))**: Resolve now fails on missing, broken-symlink, unreadable, or empty dotfile sources, rejects `..` segments that exit and re-enter a module directory, stops host/user declarations from silently falling back to base, and checks absolute sources unless produced by another entry in the plan. `[dotfiles]` entries accept optional `defaults = false` (`*bool`): `defaults = true` on host/user layers applies lower-layer dotfiles first and overlays the current layer on top; `defaults = true` on base errors and explicit `defaults = false` on base logs a warning.
+
 ## 2026-11-18
 
 * **Fixed (CI, issue [0164](issues/0164-gosec-go-export-compatibility.md))**: CI uses gosec v2.30.0 to read Go 1.27.4 export data. The same lint job failed with gosec v2.28 and passed with v2.30.0 in act on Go 1.27.4. The workflow keeps the same rule exclusions.

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/rs/zerolog/log"
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/profile"
 )
@@ -265,6 +266,10 @@ func Resolve(p *profile.Profile, f *facts.Facts) (*Plan, error) {
 	}
 
 	if err := checkDotfileConflicts(plan.Dotfiles.Entries); err != nil {
+		return nil, err
+	}
+
+	if err := checkAbsoluteSources(plan.Dotfiles.Entries); err != nil {
 		return nil, err
 	}
 
@@ -547,105 +552,254 @@ func checkEditTargetNotDir(moduleID, target string) error {
 }
 
 func mergeDotfiles(base, host, user layerConfig, scope string) ([]DotfileEntry, error) {
-	winners := make(map[string]dotfileWinner)
-	for target, df := range base.cfg.Dotfiles {
-		winners[target] = dotfileWinner{layer: "base", path: base.path, df: df}
-	}
-	for target, df := range host.cfg.Dotfiles {
-		winners[target] = dotfileWinner{layer: "host", path: host.path, df: df}
-	}
-	for target, df := range user.cfg.Dotfiles {
-		winners[target] = dotfileWinner{layer: "user", path: user.path, df: df}
+	moduleID := filepath.Base(base.path)
+	for _, target := range sortedDotfileKeys(base.cfg.Dotfiles) {
+		df := base.cfg.Dotfiles[target]
+		if df.Defaults != nil {
+			if *df.Defaults {
+				return nil, fmt.Errorf("module %s: dotfile %q: defaults = true applies only to host or user layers, not base", moduleID, target)
+			}
+			log.Warn().Str("module", moduleID).Str("target", target).Msg("defaults = false has no effect in a base module")
+		}
 	}
 
-	moduleID := filepath.Base(base.path)
-	entries := make([]DotfileEntry, 0, len(winners))
-	for target, winner := range winners {
-		df := winner.df
-		// mode = "edit" is a dotdrift convenience: read the source file's raw
-		// contents and use them as an inline block (no template rendering).
-		// Translated away here so everything downstream — validate, emit, drift,
-		// plan — sees a normal block edit. Unlike source+template (which mise
-		// renders at apply time), this reads at resolve time because mise has no
-		// raw-source block form — source alone is a whole-file entry.
-		// editSource keeps the resolved path of a mode = "edit" entry's
-		// source (contents inlined into Block below).
-		var editSource string
-		if df.Mode == "edit" {
-			if df.Source == "" {
-				return nil, fmt.Errorf("module %s: dotfile %q: mode = \"edit\" requires source", moduleID, target)
-			}
-			if df.Line != "" || df.Block != "" || df.Template != "" {
-				return nil, fmt.Errorf("module %s: dotfile %q: mode = \"edit\" is exclusive with line/block/template", moduleID, target)
-			}
-			editSrc, err := resolveSource(winner, moduleID, base, host, user)
+	chains := make(map[string][]dotfileWinner)
+	for target, df := range base.cfg.Dotfiles {
+		chains[target] = []dotfileWinner{{layer: "base", path: base.path, df: df}}
+	}
+	for target, df := range host.cfg.Dotfiles {
+		w := dotfileWinner{layer: "host", path: host.path, df: df}
+		if df.Defaults != nil && *df.Defaults {
+			chains[target] = append(chains[target], w)
+		} else {
+			chains[target] = []dotfileWinner{w}
+		}
+	}
+	for target, df := range user.cfg.Dotfiles {
+		w := dotfileWinner{layer: "user", path: user.path, df: df}
+		if df.Defaults != nil && *df.Defaults {
+			chains[target] = append(chains[target], w)
+		} else {
+			chains[target] = []dotfileWinner{w}
+		}
+	}
+
+	entries := make([]DotfileEntry, 0, len(chains))
+	for target, chain := range chains {
+		if len(chain) == 1 {
+			e, err := resolveDotfileWinner(target, chain[0], moduleID, base, host, user, scope, false)
 			if err != nil {
 				return nil, err
 			}
-			data, err := os.ReadFile(editSrc)
-			if err != nil {
-				return nil, fmt.Errorf("module %s: dotfile %q: read edit source %q: %w", moduleID, target, editSrc, err)
-			}
-			df.Block = string(data)
-			df.Source = ""
-			df.Mode = ""
-			editSource = editSrc
+			entries = append(entries, e)
+			continue
 		}
-		if df.IsEdit() {
-			if err := validateEditEntry(moduleID, target, df); err != nil {
-				return nil, err
-			}
-			// Guard against the common mistake of using the file path directly
-			// as the key: the last slash consumes the filename, leaving a
-			// directory as the file part. mise would fail with an opaque
-			// read error; fail here naming the cause and the fix.
-			if err := checkEditTargetNotDir(moduleID, target); err != nil {
-				return nil, err
-			}
-		} else if !validDotfileModes[df.Mode] {
-			return nil, fmt.Errorf("module %s: dotfile %q: unknown mode %q (valid: symlink, symlink-each, copy, template)", moduleID, target, df.Mode)
-		}
-		// Source is resolved for whole-file entries and template edits; inline
-		// line/block edits have no on-disk source. A mode = "edit" entry keeps
-		// its consumed source path in EditSource for attribution (orphan scan).
-		var source string
-		if df.Source != "" {
-			var err error
-			source, err = resolveSource(winner, moduleID, base, host, user)
+		layered := make([]DotfileEntry, 0, len(chain))
+		for _, w := range chain {
+			e, err := resolveDotfileWinner(target, w, moduleID, base, host, user, scope, true)
 			if err != nil {
 				return nil, err
 			}
+			layered = append(layered, e)
 		}
-		entries = append(entries, DotfileEntry{
-			Target:     target,
-			Source:     source,
-			Mode:       df.Mode,
-			Line:       df.Line,
-			Block:      df.Block,
-			Comment:    df.Comment,
-			Template:   df.Template,
-			EditSource: editSource,
-			Module:     moduleID,
-			Layer:      winner.layer,
-			Scope:      scope,
-		})
+		merged, err := expandLayeredDotfiles(moduleID, target, layered)
+		if err != nil {
+			return nil, err
+		}
+		entries = append(entries, merged...)
 	}
 	return entries, nil
 }
 
+func sortedDotfileKeys(m map[string]profile.Dotfile) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+func resolveDotfileWinner(target string, winner dotfileWinner, moduleID string, base, host, user layerConfig, scope string, ownLayerOnly bool) (DotfileEntry, error) {
+	df := winner.df
+	// mode = "edit" is a dotdrift convenience: read the source file's raw
+	// contents and use them as an inline block (no template rendering).
+	// Translated away here so everything downstream — validate, emit, drift,
+	// plan — sees a normal block edit. Unlike source+template (which mise
+	// renders at apply time), this reads at resolve time because mise has no
+	// raw-source block form — source alone is a whole-file entry.
+	// editSource keeps the resolved path of a mode = "edit" entry's
+	// source (contents inlined into Block below).
+	var editSource string
+	if df.Mode == "edit" {
+		if df.Source == "" {
+			return DotfileEntry{}, fmt.Errorf("module %s: dotfile %q: mode = \"edit\" requires source", moduleID, target)
+		}
+		if df.Line != "" || df.Block != "" || df.Template != "" {
+			return DotfileEntry{}, fmt.Errorf("module %s: dotfile %q: mode = \"edit\" is exclusive with line/block/template", moduleID, target)
+		}
+		editSrc, err := resolveSource(winner, moduleID, base, host, user, ownLayerOnly)
+		if err != nil {
+			return DotfileEntry{}, err
+		}
+		data, err := os.ReadFile(editSrc)
+		if err != nil {
+			return DotfileEntry{}, fmt.Errorf("module %s: dotfile %q: read edit source %q: %w", moduleID, target, editSrc, err)
+		}
+		df.Block = string(data)
+		df.Source = ""
+		df.Mode = ""
+		editSource = editSrc
+	}
+	if df.IsEdit() {
+		if err := validateEditEntry(moduleID, target, df); err != nil {
+			return DotfileEntry{}, err
+		}
+		// Guard against the common mistake of using the file path directly
+		// as the key: the last slash consumes the filename, leaving a
+		// directory as the file part. mise would fail with an opaque
+		// read error; fail here naming the cause and the fix.
+		if err := checkEditTargetNotDir(moduleID, target); err != nil {
+			return DotfileEntry{}, err
+		}
+	} else {
+		if !validDotfileModes[df.Mode] {
+			return DotfileEntry{}, fmt.Errorf("module %s: dotfile %q: unknown mode %q (valid: symlink, symlink-each, copy, template)", moduleID, target, df.Mode)
+		}
+		if df.Source == "" {
+			return DotfileEntry{}, fmt.Errorf("module %s: dotfile %q: whole-file entry requires source", moduleID, target)
+		}
+	}
+	// Source is resolved for whole-file entries and template edits; inline
+	// line/block edits have no on-disk source. A mode = "edit" entry keeps
+	// its consumed source path in EditSource for attribution (orphan scan).
+	var source string
+	if df.Source != "" {
+		var err error
+		source, err = resolveSource(winner, moduleID, base, host, user, ownLayerOnly)
+		if err != nil {
+			return DotfileEntry{}, err
+		}
+	}
+	return DotfileEntry{
+		Target:     target,
+		Source:     source,
+		Mode:       df.Mode,
+		Line:       df.Line,
+		Block:      df.Block,
+		Comment:    df.Comment,
+		Template:   df.Template,
+		EditSource: editSource,
+		Module:     moduleID,
+		Layer:      winner.layer,
+		Scope:      scope,
+	}, nil
+}
+
+// expandLayeredDotfiles merges a defaults = true chain (lower layer first,
+// higher layer on top). Directory entries expand per relative file path so
+// lower-layer files survive while higher-layer files override matching paths.
+func expandLayeredDotfiles(moduleID, target string, layered []DotfileEntry) ([]DotfileEntry, error) {
+	var dirCount int
+	for _, e := range layered {
+		if e.IsEdit() || e.Source == "" {
+			continue
+		}
+		info, err := os.Stat(e.Source)
+		if err == nil && info.IsDir() {
+			dirCount++
+		}
+	}
+	if dirCount == 0 {
+		return []DotfileEntry{layered[len(layered)-1]}, nil
+	}
+	if dirCount != len(layered) {
+		return nil, fmt.Errorf("module %s: dotfile %q: defaults = true cannot merge directory and non-directory sources", moduleID, target)
+	}
+	byRel := make(map[string]DotfileEntry)
+	baseTarget := strings.TrimRight(target, "/")
+	for _, e := range layered {
+		if e.Mode == "symlink" {
+			return nil, fmt.Errorf("module %s: dotfile %q: defaults = true cannot merge whole-directory mode \"symlink\"; use \"symlink-each\", \"copy\", or \"template\"", moduleID, target)
+		}
+		fileMode := e.Mode
+		if fileMode == "symlink-each" {
+			fileMode = "symlink"
+		}
+		err := filepath.WalkDir(e.Source, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() {
+				return nil
+			}
+			rel, err := filepath.Rel(e.Source, path)
+			if err != nil {
+				return err
+			}
+			relSlash := filepath.ToSlash(rel)
+			byRel[relSlash] = DotfileEntry{
+				Target: baseTarget + "/" + relSlash,
+				Source: path,
+				Mode:   fileMode,
+				Module: e.Module,
+				Layer:  e.Layer,
+				Scope:  e.Scope,
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, fmt.Errorf("module %s: dotfile %q: walk source %q: %w", moduleID, target, e.Source, err)
+		}
+	}
+	rels := make([]string, 0, len(byRel))
+	for r := range byRel {
+		rels = append(rels, r)
+	}
+	sort.Strings(rels)
+	out := make([]DotfileEntry, 0, len(rels))
+	for _, r := range rels {
+		out = append(out, byRel[r])
+	}
+	return out, nil
+}
+
 // resolveSource locates a dotfile source. An absolute source is used as-is,
-// with no existence check: it names one file on the machine, outside every
-// layer, and whether it exists is mise's concern at apply time (and the
-// drift report's at status time). A relative source is searched inside the
-// layer directories, highest-precedence existing file first; the joined
-// path must stay inside the layer root. A missing relative file is a
-// resolve-time error.
-func resolveSource(winner dotfileWinner, moduleID string, base, host, user layerConfig) (string, error) {
+// and verified by checkAbsoluteSources once the full plan is known (so
+// chained entries whose source is another entry's target still resolve).
+// A relative source must not escape the module directory (including ..
+// segments that step out and back in). A host or user declaration searches
+// only its own layer (and user over host) and never falls back to base; a
+// broken symlink or permission-denied error stops immediately.
+func resolveSource(winner dotfileWinner, moduleID string, base, host, user layerConfig, ownLayerOnly bool) (string, error) {
 	rel := winner.df.Source
 	if filepath.IsAbs(rel) {
 		return rel, nil
 	}
-	for _, layer := range []layerConfig{user, host, base} {
+	if escapesModuleDir(rel) {
+		return "", fmt.Errorf("module %s: dotfile source %q escapes the module directory", moduleID, rel)
+	}
+	var search []layerConfig
+	if ownLayerOnly {
+		switch winner.layer {
+		case "user":
+			search = []layerConfig{user}
+		case "host":
+			search = []layerConfig{host}
+		default:
+			search = []layerConfig{base}
+		}
+	} else {
+		switch winner.layer {
+		case "user":
+			search = []layerConfig{user}
+		case "host":
+			search = []layerConfig{user, host}
+		default:
+			search = []layerConfig{user, host, base}
+		}
+	}
+	for _, layer := range search {
 		if layer.path == "" {
 			continue
 		}
@@ -654,11 +808,96 @@ func resolveSource(winner dotfileWinner, moduleID string, base, host, user layer
 		if err != nil || contained == ".." || strings.HasPrefix(contained, ".."+string(filepath.Separator)) {
 			return "", fmt.Errorf("module %s: dotfile source %q escapes the module directory", moduleID, rel)
 		}
-		if _, err := os.Stat(abs); err == nil {
-			return abs, nil
+		if _, lerr := os.Lstat(abs); lerr != nil {
+			if os.IsNotExist(lerr) {
+				continue
+			}
+			return "", fmt.Errorf("module %s: dotfile source %q in %s layer (%s): %w", moduleID, rel, layer.name, abs, lerr)
 		}
+		if err := checkSourceAccessible(abs, true); err != nil {
+			return "", fmt.Errorf("module %s: dotfile source %q in %s layer (%s): %w", moduleID, rel, layer.name, abs, err)
+		}
+		return abs, nil
+	}
+	if winner.layer == "host" || winner.layer == "user" {
+		return "", fmt.Errorf("module %s: dotfile source %q not found in %s layer", moduleID, rel, winner.layer)
 	}
 	return "", fmt.Errorf("module %s: dotfile source %q not found in any layer", moduleID, rel)
+}
+
+// escapesModuleDir reports whether any .. segment in rel steps above the
+// module root, even if later segments descend back into the same directory.
+func escapesModuleDir(rel string) bool {
+	depth := 0
+	for _, part := range strings.Split(filepath.ToSlash(rel), "/") {
+		switch part {
+		case "", ".":
+		case "..":
+			depth--
+			if depth < 0 {
+				return true
+			}
+		default:
+			depth++
+		}
+	}
+	return false
+}
+
+func checkSourceAccessible(path string, checkRead bool) error {
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	if checkRead {
+		f, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		_ = f.Close()
+	}
+	return nil
+}
+
+// checkAbsoluteSources verifies every entry's on-disk source exists and is
+// accessible unless another whole-file entry in the plan produces that path
+// (chained system files, issue 0158).
+func checkAbsoluteSources(entries []DotfileEntry) error {
+	home, _ := os.UserHomeDir()
+	expand := func(t string) string {
+		if strings.HasPrefix(t, "~/") && home != "" {
+			return filepath.Join(home, t[2:])
+		}
+		return t
+	}
+	type tgt struct{ raw, exp string }
+	var targets []tgt
+	for _, e := range entries {
+		if !e.IsEdit() {
+			targets = append(targets, tgt{raw: e.Target, exp: strings.TrimRight(expand(e.Target), "/")})
+		}
+	}
+	for _, e := range entries {
+		if e.Source == "" || !filepath.IsAbs(e.Source) {
+			continue
+		}
+		produced := false
+		for _, tg := range targets {
+			if tg.raw == e.Target {
+				continue
+			}
+			if e.Source == tg.exp || strings.HasPrefix(e.Source, tg.exp+"/") {
+				produced = true
+				break
+			}
+		}
+		if produced {
+			continue
+		}
+		if err := checkSourceAccessible(e.Source, e.Scope != profile.ScopeSystem); err != nil {
+			return fmt.Errorf("module %s: dotfile %q: source %q: %w", e.Module, e.Target, e.Source, err)
+		}
+	}
+	return nil
 }
 
 // checkDotfileConflicts rejects a dotfile target claimed by more than one

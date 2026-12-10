@@ -102,6 +102,27 @@ func TestLoadModuleTOML_dotfileEditEntries(t *testing.T) {
 	require.Equal(t, profile.Dotfile{Source: "snippets/git.tmpl", Template: "tera"}, m.Config.Dotfiles["~/.gitconfig/id"])
 }
 
+func TestLoadModuleTOML_dotfileDefaults(t *testing.T) {
+	root := t.TempDir()
+	modDir := filepath.Join(root, "modules", "defs")
+	require.NoError(t, os.MkdirAll(modDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(modDir, "module.toml"), []byte(`
+[dotfiles]
+"~/.a" = { source = "a", mode = "symlink-each", defaults = true }
+"~/.b" = { source = "b", mode = "copy", defaults = false }
+"~/.c" = { source = "c", mode = "symlink" }
+`), 0o644))
+
+	p, err := profile.Load(root, &facts.Facts{})
+	require.NoError(t, err)
+	m := findModule(t, p, "defs")
+	require.NotNil(t, m.Config.Dotfiles["~/.a"].Defaults)
+	require.True(t, *m.Config.Dotfiles["~/.a"].Defaults)
+	require.NotNil(t, m.Config.Dotfiles["~/.b"].Defaults)
+	require.False(t, *m.Config.Dotfiles["~/.b"].Defaults)
+	require.Nil(t, m.Config.Dotfiles["~/.c"].Defaults)
+}
+
 func TestDotfile_IsEdit(t *testing.T) {
 	require.False(t, profile.Dotfile{Mode: "symlink"}.IsEdit(), "whole-file entry is not an edit")
 	require.False(t, profile.Dotfile{}.IsEdit(), "empty entry is not an edit")

@@ -187,6 +187,9 @@ func EncodeDotfilesSection(dotfiles map[string]Dotfile) string {
 				parts = append(parts, f.key+" = "+tomlBasicString(f.val))
 			}
 		}
+		if e.Defaults != nil {
+			parts = append(parts, "defaults = "+strconv.FormatBool(*e.Defaults))
+		}
 		b.WriteString(tomlKey(k) + " = { " + strings.Join(parts, ", ") + " }\n")
 	}
 	return b.String()

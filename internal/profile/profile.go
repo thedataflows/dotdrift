@@ -233,6 +233,7 @@ func (s *Secret) UnmarshalTOML(v any) error {
 type Dotfile struct {
 	Source   string `toml:"source"`
 	Mode     string `toml:"mode"`
+	Defaults *bool  `toml:"defaults"` // host/user only: apply lower-layer dotfiles first, then this layer
 	Line     string `toml:"line"`     // edit: ensure exact line exists
 	Block    string `toml:"block"`    // edit: marker-delimited block
 	Comment  string `toml:"comment"`  // edit: comment prefix for a block (mise default: #)

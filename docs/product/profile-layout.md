@@ -294,10 +294,13 @@ public = false
     target path (absolute or `~/...`); the value is a table with:
     - `source`: relative path inside the module directory, or an absolute
       path (starts with `/`) that is used as-is and does not take part in
-      the layer search. Existence is not checked at resolve time: a
-      missing absolute source fails in mise at apply time. (`mode = "edit"`
-      is the exception — its source is read at resolve time to inline the
-      block, so a missing file fails there.)
+      the layer search. Required on whole-file entries. Relative paths must
+      not step outside the module directory with `..` (even if later segments
+      re-enter it). A host or user declaration resolves in its own layer (and
+      user over host) without falling back to base. Missing files, broken
+      symlinks, and permission-denied paths fail at resolve time (issue
+      0165); an absolute source may be absent only when another whole-file
+      entry in the same plan produces that path (chained entries).
     - `mode`: `symlink`, `symlink-each`, `copy`, or `template` — exactly mise's
       mode vocabulary, passed through to the generated `mise.toml` unchanged.
       Any other value (including an omitted mode) is a resolve-time error naming
@@ -305,6 +308,14 @@ public = false
       unrecognized mode, so dotdrift fails loudly instead.
       `symlink-each` requires the source to be a directory; each file inside it
       is symlinked individually into the target directory.
+    - `defaults`: optional boolean (`false` when omitted), valid on host and
+      user layers only (issue 0165). When `true`, lower-layer dotfiles for
+      that target apply first (`base` -> `host` -> `user`) and the current
+      layer overrides matching files on top (for `symlink-each`, directory
+      `copy`, and directory `template`; whole-directory `symlink` cannot
+      merge and errors). Setting `defaults = true` on a base module is a
+      resolve error; setting `defaults = false` explicitly on a base module
+      logs a warning.
   - **Edit entries** are partial edits to a file something else owns. The key
     is `<file-path>/<edit-id>` (the last slash splits file path from edit id);
     the value uses one of four forms:

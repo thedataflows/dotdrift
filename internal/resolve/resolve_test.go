@@ -1,12 +1,15 @@
 package resolve_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
 
+	"github.com/rs/zerolog"
+	"github.com/rs/zerolog/log"
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/profile"
@@ -276,7 +279,7 @@ func TestResolveSource_absolutePathUsedAsIs(t *testing.T) {
 	require.Equal(t, "alias x='y'"+string(rune(10)), edit.Block)
 }
 
-func TestResolveSource_absolutePathMissingStillResolves(t *testing.T) {
+func TestResolveSource_absolutePathMissingErrors(t *testing.T) {
 	root := t.TempDir()
 	missing := filepath.Join(t.TempDir(), "gone.conf")
 	writeModule(t, root, "mod", `
@@ -285,10 +288,228 @@ func TestResolveSource_absolutePathMissingStillResolves(t *testing.T) {
 `)
 	f := &facts.Facts{Hostname: "h", Username: "u"}
 
+	_, err := loadAndResolve(t, root, f)
+	require.Error(t, err, "a missing absolute source not produced by another entry must error")
+	require.Contains(t, err.Error(), "mod")
+	require.Contains(t, err.Error(), missing)
+}
+
+func TestResolveSource_absolutePathChainedResolves(t *testing.T) {
+	root := t.TempDir()
+	dir := writeModule(t, root, "mod", `
+scope = "system"
+[dotfiles]
+"/root/.profile" = { source = "profile", mode = "copy" }
+"/root/.bashrc" = { source = "/root/.profile", mode = "symlink" }
+`)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "profile"), []byte("x"), 0o644))
+	f := &facts.Facts{Hostname: "h", Username: "u"}
+
 	plan, err := loadAndResolve(t, root, f)
-	require.NoError(t, err, "an absolute source is not existence-checked at resolve time")
+	require.NoError(t, err, "an absolute source produced by another dotfile target in the plan must resolve")
+	require.Len(t, plan.Dotfiles.Entries, 2)
+}
+
+func TestResolveSource_emptySourceWholeFileErrors(t *testing.T) {
+	root := t.TempDir()
+	writeModule(t, root, "mod", `
+[dotfiles]
+"~/.x" = { mode = "symlink" }
+`)
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "source")
+}
+
+func TestResolveSource_traversalReenteringModuleErrors(t *testing.T) {
+	root := t.TempDir()
+	hostDir := writeOverlayModule(t, root, "hosts", "h", "mod", `
+[dotfiles]
+"~/.x" = { source = "../../modules/mod/a.conf", mode = "copy" }
+`)
+	requireEmptyBase(t, root)
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "a.conf"), []byte("x"), 0o644))
+
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err, ".. stepping outside and back into the module dir must be rejected")
+	require.Contains(t, err.Error(), "escapes")
+}
+
+func TestResolveSource_hostMissingSourceDoesNotFallbackToBase(t *testing.T) {
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "mod", `
+[dotfiles]
+"~/.x" = { source = "a.conf", mode = "copy" }
+`)
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "a.conf"), []byte("base"), 0o644))
+	writeOverlayModule(t, root, "hosts", "h", "mod", `
+[dotfiles]
+"~/.x" = { source = "a.conf", mode = "symlink" }
+`)
+
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err, "host declaration whose source file is missing in host must fail, not fall back to base")
+	require.Contains(t, err.Error(), "a.conf")
+}
+
+func TestResolveSource_brokenSymlinkErrors(t *testing.T) {
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "mod", `
+[dotfiles]
+"~/.x" = { source = "a.conf", mode = "copy" }
+`)
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "a.conf"), []byte("base"), 0o644))
+	hostDir := filepath.Join(root, "hosts", "h", "modules", "mod")
+	require.NoError(t, os.MkdirAll(hostDir, 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(root, "does-not-exist"), filepath.Join(hostDir, "a.conf")))
+
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err, "broken symlink in host overlay must fail instead of falling back to base")
+	require.Contains(t, err.Error(), "a.conf")
+}
+
+func TestResolveSource_permissionDeniedErrors(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root ignores chmod 0000")
+	}
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "mod", `
+[dotfiles]
+"~/.x" = { source = "a.conf", mode = "copy" }
+`)
+	fpath := filepath.Join(baseDir, "a.conf")
+	require.NoError(t, os.WriteFile(fpath, []byte("secret"), 0o600))
+	require.NoError(t, os.Chmod(fpath, 0o000))
+	t.Cleanup(func() { _ = os.Chmod(fpath, 0o600) })
+
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err, "unreadable source file must error")
+	require.Contains(t, err.Error(), "a.conf")
+}
+
+func TestMergeDotfiles_defaultsTrueInBaseErrors(t *testing.T) {
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "mod", `
+[dotfiles]
+"~/.config/env/" = { source = "env", mode = "symlink-each", defaults = true }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "env"), 0o755))
+
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "defaults")
+}
+
+func TestMergeDotfiles_defaultsFalseInBaseWarns(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Logger
+	log.Logger = zerolog.New(&buf)
+	t.Cleanup(func() { log.Logger = prev })
+
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "mod", `
+[dotfiles]
+"~/.config/env/" = { source = "env", mode = "symlink-each", defaults = false }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "env"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "env", "a.conf"), []byte("a"), 0o644))
+
+	plan, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.NoError(t, err)
 	require.Len(t, plan.Dotfiles.Entries, 1)
-	require.Equal(t, missing, plan.Dotfiles.Entries[0].Source)
+	require.Contains(t, buf.String(), "defaults = false")
+	require.Contains(t, buf.String(), "base")
+}
+
+func TestMergeDotfiles_defaultsTrueHostMergesBaseFirst(t *testing.T) {
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "envd", `
+[dotfiles]
+"~/.config/environment.d/" = { source = "home/env", mode = "symlink-each" }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "home", "env"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "home", "env", "chrome.conf"), []byte("base-chrome"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "home", "env", "default-gpu.conf"), []byte("base-gpu"), 0o644))
+
+	hostDir := writeOverlayModule(t, root, "hosts", "h", "envd", `
+[dotfiles]
+"~/.config/environment.d/" = { source = "home/env", mode = "symlink-each", defaults = true }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(hostDir, "home", "env"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "home", "env", "default-gpu.conf"), []byte("host-gpu"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "home", "env", "host-only.conf"), []byte("host-only"), 0o644))
+
+	plan, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.NoError(t, err)
+	byTarget := map[string]resolve.DotfileEntry{}
+	for _, e := range plan.Dotfiles.Entries {
+		byTarget[e.Target] = e
+	}
+	require.Len(t, byTarget, 3)
+	require.Equal(t, filepath.Join(baseDir, "home", "env", "chrome.conf"), byTarget["~/.config/environment.d/chrome.conf"].Source)
+	require.Equal(t, "base", byTarget["~/.config/environment.d/chrome.conf"].Layer)
+	require.Equal(t, "symlink", byTarget["~/.config/environment.d/chrome.conf"].Mode)
+	require.Equal(t, filepath.Join(hostDir, "home", "env", "default-gpu.conf"), byTarget["~/.config/environment.d/default-gpu.conf"].Source)
+	require.Equal(t, "host", byTarget["~/.config/environment.d/default-gpu.conf"].Layer)
+	require.Equal(t, filepath.Join(hostDir, "home", "env", "host-only.conf"), byTarget["~/.config/environment.d/host-only.conf"].Source)
+	require.Equal(t, "host", byTarget["~/.config/environment.d/host-only.conf"].Layer)
+}
+
+func TestMergeDotfiles_defaultsTrueUserLayersBaseHostUser(t *testing.T) {
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "app", `
+[dotfiles]
+"~/.config/app" = { source = "cfg", mode = "copy" }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "cfg", "sub"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "cfg", "a.conf"), []byte("base-a"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "cfg", "sub", "b.conf"), []byte("base-b"), 0o644))
+
+	hostDir := writeOverlayModule(t, root, "hosts", "h", "app", `
+[dotfiles]
+"~/.config/app" = { source = "cfg", mode = "copy", defaults = true }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(hostDir, "cfg", "sub"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "cfg", "sub", "b.conf"), []byte("host-b"), 0o644))
+
+	userDir := writeOverlayModule(t, root, "users", "u", "app", `
+[dotfiles]
+"~/.config/app" = { source = "cfg", mode = "copy", defaults = true }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(userDir, "cfg"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(userDir, "cfg", "c.conf"), []byte("user-c"), 0o644))
+
+	plan, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.NoError(t, err)
+	byTarget := map[string]resolve.DotfileEntry{}
+	for _, e := range plan.Dotfiles.Entries {
+		byTarget[e.Target] = e
+	}
+	require.Len(t, byTarget, 3)
+	require.Equal(t, "base", byTarget["~/.config/app/a.conf"].Layer)
+	require.Equal(t, "copy", byTarget["~/.config/app/a.conf"].Mode)
+	require.Equal(t, "host", byTarget["~/.config/app/sub/b.conf"].Layer)
+	require.Equal(t, "user", byTarget["~/.config/app/c.conf"].Layer)
+}
+
+func TestMergeDotfiles_defaultsTrueWholeDirSymlinkErrors(t *testing.T) {
+	root := t.TempDir()
+	baseDir := writeModule(t, root, "app", `
+[dotfiles]
+"~/.config/app" = { source = "cfg", mode = "symlink" }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "cfg"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "cfg", "a.conf"), []byte("a"), 0o644))
+	hostDir := writeOverlayModule(t, root, "hosts", "h", "app", `
+[dotfiles]
+"~/.config/app" = { source = "cfg", mode = "symlink", defaults = true }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(hostDir, "cfg"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "cfg", "b.conf"), []byte("b"), 0o644))
+
+	_, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "defaults")
 }
 
 func TestResolveDotfileMode_unknownModeErrors(t *testing.T) {

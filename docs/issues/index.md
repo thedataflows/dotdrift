@@ -152,3 +152,4 @@ use, plus emergent features and chores. Planned work lives in
 | [0162](0162-services-step-failure-names-services.md) | Services step failure names the declared services | done | medium |
 | [0163](0163-status-checks-local-mise-latest.md) | Status checks the local mise latest link | in-progress | medium |
 | [0164](0164-gosec-go-export-compatibility.md) | Gosec supports Go 1.27.4 export data | in-progress | medium |
+| [0165](0165-dotfile-source-validation-and-defaults.md) | Dotfile source validation and defaults layering | done | high |

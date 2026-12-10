@@ -58,6 +58,8 @@ func TestEncodeSecretsSection(t *testing.T) {
 }
 
 func TestEncodeDotfilesSection(t *testing.T) {
+	tr := true
+	fa := false
 	require.Equal(t,
 		"[dotfiles]\n\"~/.a/line\" = { line = \"set -x\" }\n\"~/.zshrc\" = { source = \"zshrc\", mode = \"symlink\" }\n",
 		EncodeDotfilesSection(map[string]Dotfile{
@@ -65,6 +67,13 @@ func TestEncodeDotfilesSection(t *testing.T) {
 			"~/.a/line": {Line: "set -x"},
 		}),
 		"sorted keys, inline tables, zero fields omitted")
+	require.Equal(t,
+		"[dotfiles]\n\"~/.a\" = { source = \"a\", mode = \"symlink-each\", defaults = true }\n\"~/.b\" = { source = \"b\", mode = \"copy\", defaults = false }\n",
+		EncodeDotfilesSection(map[string]Dotfile{
+			"~/.a": {Source: "a", Mode: "symlink-each", Defaults: &tr},
+			"~/.b": {Source: "b", Mode: "copy", Defaults: &fa},
+		}),
+		"explicit defaults bool is encoded")
 	require.Equal(t, "", EncodeDotfilesSection(nil), "nothing declared: no section")
 }
 

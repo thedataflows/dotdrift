@@ -2,6 +2,8 @@
 
 ## 2026-12-10
 
+* **Fix (packages, issue [0170](issues/0170-pacman-exact-package-name-check.md))**: `Paru.IsInstalled` and `paru.PackageStatus` now check that the first field of `pacman -Q <name>` stdout equals the queried package name instead of trusting exit code 0 alone. Packages satisfied only via `Provides` (such as `ntfsprogs-plus` providing `ntfs-3g`) no longer trigger false `still installed` drift findings or inconsistent `status`/`apply`/`when.packages` results.
+
 * **Feat (ux, issue [0169](issues/0169-shorten-home-paths-everywhere.md))**: Replaced the current user's home directory prefix with `~` across all human-facing CLI and TUI path output (`status` header/findings/verbose progress, `plan`, `--diff` headers, `restore`, `generate`, `init`, overwrite confirmations, and TUI header, Profile, Status, Plan, Restore dialog, and file picker). Shared `executil.ShortenHome` / `executil.ShortenHomeWith` owns the path-segment-safe shortening (also replacing `confd.go`'s local helper), while machine-consumed paths (`mise.toml`, `plan --json`, external diff argv, subprocess calls) stay absolute.
 
 * **Fix (status, issue [0168](issues/0168-status-unmanaged-confd-full-path.md))**: Unmanaged `mise` `conf.d` entries in `dotdrift status` now print their full path: `~/...` when under the current user's home directory (for example `~/.config/mise/conf.d/agy.toml`), or the full absolute path otherwise (for example when `XDG_CONFIG_HOME` points outside `$HOME`). `drift.CheckConfD` formats each path through `formatConfDPath` with a strict path-segment boundary check so sibling directories sharing a home prefix stay absolute.

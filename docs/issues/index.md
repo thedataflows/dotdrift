@@ -157,3 +157,4 @@ use, plus emergent features and chores. Planned work lives in
 | [0167](0167-filtered-status-confd-unmanaged.md) | Filtered status reports active modules' conf.d snippets as unmanaged | done | high |
 | [0168](0168-status-unmanaged-confd-full-path.md) | Status reports full or home-relative paths for unmanaged conf.d files | done | medium |
 | [0169](0169-shorten-home-paths-everywhere.md) | Display ~ instead of full home path across CLI and TUI | done | medium |
+| [0170](0170-pacman-exact-package-name-check.md) | Match exact package names instead of Provides in pacman queries | done | medium |

@@ -49,6 +49,18 @@ func TestPackageStatus_missing(t *testing.T) {
 	require.Empty(t, states[0].Version)
 }
 
+func TestPackageStatus_rejectsProvidesMatch(t *testing.T) {
+	r := &fakeRunner{
+		outputs: map[string]string{
+			"pacman -Q ntfs-3g": "ntfsprogs-plus 1.0.0-4",
+		},
+	}
+	states := paru.PackageStatus(context.Background(), r, []string{"ntfs-3g"})
+	require.Len(t, states, 1)
+	require.False(t, states[0].Installed, "Provides match from another package must not count as installed")
+	require.Empty(t, states[0].Version)
+}
+
 func TestPackageStatus_mixedBatch(t *testing.T) {
 	r := &fakeRunner{
 		outputs: map[string]string{

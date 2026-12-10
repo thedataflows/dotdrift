@@ -29,6 +29,7 @@ func execExitErr(t *testing.T, code int) error {
 type fakeRunner struct {
 	ctx   context.Context
 	calls []call
+	out   string
 	err   error
 }
 
@@ -40,7 +41,7 @@ type call struct {
 func (f *fakeRunner) Run(ctx context.Context, name string, args ...string) (string, error) {
 	f.ctx = ctx
 	f.calls = append(f.calls, call{name: name, args: args})
-	return "", f.err
+	return f.out, f.err
 }
 
 func TestParu_presentCommandLine(t *testing.T) {
@@ -85,7 +86,7 @@ func TestParu_propagatesContext(t *testing.T) {
 }
 
 func TestPacman_isInstalled(t *testing.T) {
-	f := &fakeRunner{}
+	f := &fakeRunner{out: "neovim 0.10.0-1\n"}
 	b := &packages.Paru{Runner: f}
 	ok, err := b.IsInstalled(context.Background(), "neovim")
 	require.NoError(t, err)
@@ -112,8 +113,24 @@ func TestPacman_isInstalledErrorPropagates(t *testing.T) {
 	require.False(t, ok)
 }
 
+func TestPacman_isInstalledRejectsProvidesMatch(t *testing.T) {
+	f := &fakeRunner{out: "ntfsprogs-plus 1.0.0-4\n"}
+	b := &packages.Paru{Runner: f}
+	ok, err := b.IsInstalled(context.Background(), "ntfs-3g")
+	require.NoError(t, err)
+	require.False(t, ok, "Provides match from another package must not count as installed")
+}
+
+func TestPacman_isInstalledEmptyOutput(t *testing.T) {
+	f := &fakeRunner{out: ""}
+	b := &packages.Paru{Runner: f}
+	ok, err := b.IsInstalled(context.Background(), "neovim")
+	require.NoError(t, err)
+	require.False(t, ok)
+}
+
 func TestPacman_isInstalledStripsAurPrefix(t *testing.T) {
-	f := &fakeRunner{}
+	f := &fakeRunner{out: "lmstudio-bin 0.3.0-1\n"}
 	b := &packages.Paru{Runner: f}
 	ok, err := b.IsInstalled(context.Background(), "aur/lmstudio-bin")
 	require.NoError(t, err)
@@ -123,7 +140,7 @@ func TestPacman_isInstalledStripsAurPrefix(t *testing.T) {
 }
 
 func TestPacman_isInstalledStripsManagerPrefix(t *testing.T) {
-	f := &fakeRunner{}
+	f := &fakeRunner{out: "yay 12.3.5-1\n"}
 	b := &packages.Paru{Runner: f}
 	ok, err := b.IsInstalled(context.Background(), "paru:yay")
 	require.NoError(t, err)

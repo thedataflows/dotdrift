@@ -149,12 +149,15 @@ func (p *Paru) Absent(ctx context.Context, pkgs []string) error {
 // ExecRunner.
 func (p *Paru) SetVerbose(v bool) { setVerboseOn(&p.Runner, v) }
 
-// IsInstalled checks if a package is installed via pacman. The `aur/` AUR
-// marker and `manager:` colon prefix are stripped (see pacmanName).
+// IsInstalled checks if a package is installed via pacman by exact package
+// name (ignoring Provides matches). The `aur/` AUR marker and `manager:`
+// colon prefix are stripped (see pacmanName).
 func (p *Paru) IsInstalled(ctx context.Context, pkg string) (bool, error) {
-	_, err := p.Runner.Run(ctx, "pacman", "-Q", pacmanName(pkg))
+	name := pacmanName(pkg)
+	out, err := p.Runner.Run(ctx, "pacman", "-Q", name)
 	if err == nil {
-		return true, nil
+		fields := strings.Fields(out)
+		return len(fields) > 0 && fields[0] == name, nil
 	}
 	if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
 		return false, nil

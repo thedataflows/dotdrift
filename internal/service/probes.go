@@ -26,7 +26,11 @@ var sudoRead = func(name string, args ...string) ([]byte, error) {
 // elevation when elevated is true.
 func defaultProbes(f *facts.Facts, elevated bool, packagesFor func(string) packages.Backend, newMise func() *mise.Mise, nonInteractive ...bool) drift.Probes {
 	pr := drift.DefaultProbes()
-	pr.IsInstalled = packagesFor(f.Backend).IsInstalled
+	b := packagesFor(f.Backend)
+	pr.IsInstalled = b.IsInstalled
+	if pc, ok := b.(packages.ProviderChecker); ok {
+		pr.ProvidedBy = pc.ProvidedBy
+	}
 	tools := mise.NewExecMise(newMise())
 	pr.ToolCurrent = tools.Current
 	pr.ToolIsLatest = tools.IsLatest

@@ -129,6 +129,49 @@ func TestPacman_isInstalledEmptyOutput(t *testing.T) {
 	require.False(t, ok)
 }
 
+func TestPacman_providedBy(t *testing.T) {
+	f := &fakeRunner{out: "ntfsprogs-plus 1.0.0-4\n"}
+	b := &packages.Paru{Runner: f}
+	provider, err := b.ProvidedBy(context.Background(), "ntfs-3g")
+	require.NoError(t, err)
+	require.Equal(t, "ntfsprogs-plus", provider)
+	require.Equal(t, []string{"-Q", "ntfs-3g"}, f.calls[0].args)
+}
+
+func TestPacman_providedByExactMatchReturnsEmpty(t *testing.T) {
+	f := &fakeRunner{out: "neovim 0.10.0-1\n"}
+	b := &packages.Paru{Runner: f}
+	provider, err := b.ProvidedBy(context.Background(), "neovim")
+	require.NoError(t, err)
+	require.Empty(t, provider)
+}
+
+func TestPacman_providedByNotFoundReturnsEmpty(t *testing.T) {
+	f := &fakeRunner{err: execExitErr(t, 1)}
+	b := &packages.Paru{Runner: f}
+	provider, err := b.ProvidedBy(context.Background(), "missing")
+	require.NoError(t, err)
+	require.Empty(t, provider)
+}
+
+func TestPacman_providedByErrorPropagates(t *testing.T) {
+	boom := errors.New("boom")
+	f := &fakeRunner{err: boom}
+	b := &packages.Paru{Runner: f}
+	provider, err := b.ProvidedBy(context.Background(), "ntfs-3g")
+	require.ErrorIs(t, err, boom)
+	require.Empty(t, provider)
+}
+
+func TestPacman_providedByStripsPrefix(t *testing.T) {
+	f := &fakeRunner{out: "foo-git 1.0-1\n"}
+	b := &packages.Paru{Runner: f}
+	provider, err := b.ProvidedBy(context.Background(), "aur/foo")
+	require.NoError(t, err)
+	require.Equal(t, "foo-git", provider)
+	require.Equal(t, []string{"-Q", "foo"}, f.calls[0].args)
+}
+
 func TestPacman_isInstalledStripsAurPrefix(t *testing.T) {
 	f := &fakeRunner{out: "lmstudio-bin 0.3.0-1\n"}
 	b := &packages.Paru{Runner: f}

@@ -1,7 +1,7 @@
 ---
 type: Issue
 title: "0170: match exact package names instead of Provides in pacman queries"
-description: Require pacman -Q output to match the queried package name so Provides replacements do not trigger false positives in status, when.packages, or the paru mise plugin.
+description: Match exact package names in pacman IsInstalled so absent packages do not false-positive on Provides, while present packages satisfied via Provides emit a non-drift warning naming the actual package.
 tags: [issue, packages, status, arch]
 timestamp: 2026-12-10T00:00:00Z
 ---
@@ -14,7 +14,7 @@ timestamp: 2026-12-10T00:00:00Z
 - **Labels**: [packages, status, arch]
 - **Assignee**: lead
 - **Related**: [0003](0003-paru-mise-package-plugin.md)
-- **Related code**: [`internal/packages/packages.go`](../../internal/packages/packages.go), [`internal/packages/packages_test.go`](../../internal/packages/packages_test.go), [`internal/paru/paru.go`](../../internal/paru/paru.go), [`internal/paru/paru_test.go`](../../internal/paru/paru_test.go)
+- **Related code**: [`internal/packages/packages.go`](../../internal/packages/packages.go), [`internal/packages/packages_test.go`](../../internal/packages/packages_test.go), [`internal/drift/drift.go`](../../internal/drift/drift.go), [`internal/drift/drift_test.go`](../../internal/drift/drift_test.go), [`internal/service/probes.go`](../../internal/service/probes.go), [`internal/tui/statusview.go`](../../internal/tui/statusview.go), [`internal/paru/paru.go`](../../internal/paru/paru.go)
 - **Closing commits**: none
 
 ## Summary
@@ -31,9 +31,16 @@ checked only the exit status, `dotdrift status` reported an absent
 1. In `internal/packages/packages.go` (`Paru.IsInstalled`), capture
    `pacman -Q <name>` stdout and return `true` only when the first
    whitespace-separated field equals the queried bare package name.
-2. In `internal/paru/paru.go` (`PackageStatus`), apply the same exact
-   package-name check so `dotdrift paru installed` (used by `mise` during
-   `apply`) agrees with `status` and `when.packages` (`pacman -Qq`).
+2. Add optional `packages.ProviderChecker` (`ProvidedBy`) on `Paru` and
+   wire it into `drift.Probes.ProvidedBy` in `internal/service/probes.go`.
+3. Add non-drift `drift.Warn` status (`(warn)` suffix, warn/amber hue in
+   CLI and TUI, counted as a passed check, never as drift). When a
+   `present` package is not installed by exact name, `checkPackages` checks
+   `ProvidedBy` and emits `Warn` with `provided by <actual>` instead of
+   `Drift (missing)`. `absent` packages check `IsInstalled` only.
+4. Keep `paru.PackageStatus` accepting `Provides` hits for `present`
+   packages (rejecting only empty output) so `apply` does not try to
+   overwrite an installed provider.
 
 ## Acceptance Criteria
 
@@ -42,7 +49,13 @@ checked only the exit status, `dotdrift status` reported an absent
   `ntfsprogs-plus 1.0.0-4` for `ntfs-3g`) or empty output.
 - [x] `Paru.IsInstalled` still returns `true, nil` for exact package
   matches, including `aur/` and `manager:` prefixed specs.
-- [x] `paru.PackageStatus` marks `Provides`-only matches as missing.
+- [x] `drift.Check` emits `Warn` (`provided by <actual>`) for `present`
+  packages satisfied via `Provides`, and `OK` for `absent` packages
+  matched only via `Provides`.
+- [x] CLI and TUI render `Warn` findings with `(warn)` in warn/amber
+  hue without counting them as drift.
+- [x] `paru.PackageStatus` treats `Provides` hits as satisfied so
+  `apply` does not conflict with the provider.
 - [x] Full `go test -mod=readonly -count=1 ./...` and
   `go vet -mod=vendor ./...` pass.
 

@@ -86,6 +86,41 @@ func TestCheck_packagesInstallPresent(t *testing.T) {
 	require.Equal(t, drift.OK, f.Status)
 }
 
+func TestCheck_packagesInstallProvidedByWarns(t *testing.T) {
+	pr := fakeProbes()
+	pr.IsInstalled = func(context.Context, string) (bool, error) { return false, nil }
+	pr.ProvidedBy = func(context.Context, string) (string, error) { return "ntfsprogs-plus", nil }
+	plan := &resolve.Plan{Packages: resolve.PackagesStep{
+		Install:        []string{"ntfs-3g"},
+		PresentModules: map[string][]string{"ntfs-3g": {"ntfs"}},
+	}}
+	f := findByItem(t, check(context.Background(), plan, pr), "ntfs-3g")
+	require.Equal(t, drift.Warn, f.Status)
+	require.Equal(t, "provided by ntfsprogs-plus", f.Detail)
+	require.Equal(t, "ntfs", f.Module)
+}
+
+func TestCheck_packagesRemoveIgnoresProvidedBy(t *testing.T) {
+	pr := fakeProbes()
+	pr.IsInstalled = func(context.Context, string) (bool, error) { return false, nil }
+	pr.ProvidedBy = func(context.Context, string) (string, error) { return "ntfsprogs-plus", nil }
+	plan := &resolve.Plan{Packages: resolve.PackagesStep{Remove: []string{"ntfs-3g"}}}
+	f := findByItem(t, check(context.Background(), plan, pr), "ntfs-3g")
+	require.Equal(t, drift.OK, f.Status)
+}
+
+func TestRender_warnFindingNotDrift(t *testing.T) {
+	var buf bytes.Buffer
+	drift.Render(&buf, []drift.Finding{
+		{Section: "packages", Item: "ntfs-3g", Status: drift.Warn, Detail: "provided by ntfsprogs-plus", Module: "ntfs"},
+	})
+	out := buf.String()
+	require.Contains(t, out, "ok: all 1 checks passed")
+	require.Contains(t, out, "ntfs: ntfs-3g - provided by ntfsprogs-plus (warn)")
+	require.Contains(t, out, "no drift")
+	require.NotContains(t, out, "drift:")
+}
+
 func TestCheck_packagesRemoveStillInstalled(t *testing.T) {
 	pr := fakeProbes()
 	pr.IsInstalled = func(context.Context, string) (bool, error) { return true, nil }

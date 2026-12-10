@@ -368,18 +368,20 @@ func (m *Compositor) statusFindingLine(f *drift.Finding) string {
 		suffix = " (unauthorized)"
 	case drift.Unmanaged:
 		suffix = " (unmanaged)"
+	case drift.Warn:
+		suffix = " (warn)"
 	}
 	return fmt.Sprintf("  %s: %s - %s%s", mod, executil.ShortenHome(f.Item), f.Detail, suffix)
 }
 
 // statusFindingStyle picks the row hue: drift and unauthorized carry the
-// error mark, unknown the reason mark, unmanaged a light gray
+// error mark, unknown and warn the reason mark, unmanaged a light gray
 // (information only; the dim gray read too dark on dark terminals).
 func statusFindingStyle(th theme, f *drift.Finding) lipgloss.Style {
 	if f.Status == drift.Unmanaged {
 		return th.meta
 	}
-	if f.Status == drift.Unknown {
+	if f.Status == drift.Unknown || f.Status == drift.Warn {
 		return th.reasonMark
 	}
 	return th.errorMark
@@ -695,6 +697,8 @@ func (m *Compositor) statusPill(f *drift.Finding) string {
 		return m.th.pillUnauthorized.Render("unauthorized")
 	case drift.Unmanaged:
 		return m.th.pillUnmanaged.Render("unmanaged")
+	case drift.Warn:
+		return m.th.pillWarn.Render("warn")
 	default:
 		return m.th.pillDrift.Render("drift")
 	}

@@ -78,12 +78,12 @@ type State struct {
 	Version   string
 }
 
-// PackageStatus checks each package via `pacman -Q <name>` by exact package
-// name (ignoring Provides matches). The query is read-only and never
-// elevates. A package present in pacman's local database (covering both repo
-// and AUR packages) is "installed"; anything else is "missing". Errors from
-// individual queries are tolerated (treated as missing) so one bad name
-// never blocks the batch.
+// PackageStatus checks each package via `pacman -Q <name>`. The query is
+// read-only and never elevates. A package present in pacman's local database
+// (directly or via Provides, covering repo and AUR packages) is "installed"
+// so `apply` does not try to overwrite an active provider; anything else is
+// "missing". Errors from individual queries are tolerated (treated as
+// missing) so one bad name never blocks the batch.
 func PackageStatus(ctx context.Context, runner Runner, names []string) []State {
 	states := make([]State, len(names))
 	for i, name := range names {
@@ -93,9 +93,8 @@ func PackageStatus(ctx context.Context, runner Runner, names []string) []State {
 			continue
 		}
 		// pacman -Q output: "name version" (or tab-separated in tests).
-		// Require exact package-name match so Provides hits do not count.
 		fields := strings.Fields(out)
-		if len(fields) == 0 || fields[0] != name {
+		if len(fields) == 0 {
 			states[i] = State{Name: name}
 			continue
 		}

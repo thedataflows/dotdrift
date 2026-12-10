@@ -164,6 +164,22 @@ func TestStatusView_unmanagedRows(t *testing.T) {
 	require.Contains(t, frame, "no drift", "unmanaged findings never count as drift")
 }
 
+func TestStatusView_warnRows(t *testing.T) {
+	read := statusFixtureRead()
+	read.Findings = []drift.Finding{
+		{Section: "packages", Item: "ntfs-3g", Status: drift.Warn, Detail: "provided by ntfsprogs-plus", Module: "ntfs"},
+	}
+	_, c := statusShell(read)
+	c = loadStatusView(t, c)
+	c, _ = cstep(c, tea.WindowSizeMsg{Width: 160, Height: 30})
+
+	frame := ansiRe.ReplaceAllString(c.View().Content, "")
+	require.Contains(t, frame, "packages:")
+	require.Contains(t, frame, "ok: all 1 checks passed")
+	require.Contains(t, frame, "ntfs: ntfs-3g - provided by ntfsprogs-plus (warn)")
+	require.Contains(t, frame, "no drift", "warn findings never count as drift")
+}
+
 func TestStatusView_sudoGate(t *testing.T) {
 	// Review Focus 1: a system-scope entry in the scoped plan gates the
 	// read behind the elevation modal; declined or failed validation runs

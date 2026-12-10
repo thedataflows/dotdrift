@@ -42,6 +42,11 @@ const (
 	// manage (a conf.d file outside the plan). It never counts as drift,
 	// unknown, or unauthorized.
 	Unmanaged
+	// Warn is a non-drift warning (issue 0170): the declared item is
+	// satisfied indirectly (e.g. a present package provided by another
+	// installed package via pacman Provides). It counts as a passed check
+	// and never counts as drift, unknown, or unauthorized.
+	Warn
 )
 
 func (s Status) String() string {
@@ -56,6 +61,8 @@ func (s Status) String() string {
 		return "unauthorized"
 	case Unmanaged:
 		return "unmanaged"
+	case Warn:
+		return "warn"
 	}
 	return "unknown"
 }
@@ -79,6 +86,7 @@ type Finding struct {
 // the caller before Check.
 type Probes struct {
 	IsInstalled  func(ctx context.Context, pkg string) (bool, error)
+	ProvidedBy   func(ctx context.Context, pkg string) (string, error) // optional: virtual provider name
 	ToolCurrent  func(ctx context.Context, tool string) (string, error) // err or "" → Unknown
 	ToolIsLatest func(ctx context.Context, tool, version string) (bool, error)
 	Run          func(ctx context.Context, name string, args ...string) (string, error)
@@ -226,9 +234,17 @@ func checkPackages(plan *resolve.Plan, pr Probes) []probeTask {
 					return Finding{"packages", pkg, Unknown, err.Error(), "", ""}
 				case installed:
 					return Finding{"packages", pkg, OK, "", "", ""}
-				default:
-					return Finding{"packages", pkg, Drift, "missing", "", ""}
 				}
+				if pr.ProvidedBy != nil {
+					provider, err := pr.ProvidedBy(ctx, pkg)
+					if err != nil {
+						return Finding{"packages", pkg, Unknown, err.Error(), "", ""}
+					}
+					if provider != "" {
+						return Finding{"packages", pkg, Warn, "provided by " + provider, "", ""}
+					}
+				}
+				return Finding{"packages", pkg, Drift, "missing", "", ""}
 			},
 		})
 	}
@@ -942,13 +958,16 @@ func Render(w io.Writer, findings []Finding, renderOptions ...RenderOption) {
 		}
 		allOK := true
 		checks := 0
-		var unmanaged []Finding
+		var notes []Finding
 		for _, f := range secFindings {
 			switch f.Status {
 			case OK:
 				checks++
+			case Warn:
+				checks++
+				notes = append(notes, f) // warning, still satisfies the check
 			case Unmanaged:
-				unmanaged = append(unmanaged, f) // information, not a check
+				notes = append(notes, f) // information, not a check
 			default:
 				allOK = false
 				checks++
@@ -962,7 +981,7 @@ func Render(w io.Writer, findings []Finding, renderOptions ...RenderOption) {
 			}
 			fmt.Fprintln(w, line)
 		}
-		for _, f := range unmanaged {
+		for _, f := range notes {
 			renderFinding(w, f, color, opts.pal)
 		}
 	}
@@ -1041,6 +1060,8 @@ func renderFinding(w io.Writer, f Finding, color bool, pal *palette.Palette) {
 		suffix = " (unauthorized)"
 	case Unmanaged:
 		suffix = " (unmanaged)"
+	case Warn:
+		suffix = " (warn)"
 	}
 	if color {
 		hue := seq(pal.Seq(findingRole(f, pal)))
@@ -1097,6 +1118,9 @@ func findingRole(f Finding, _ *palette.Palette) palette.Role {
 	}
 	if f.Status == Unmanaged {
 		return palette.Dim
+	}
+	if f.Status == Warn {
+		return palette.Warn
 	}
 	if f.Status == Unknown || f.Status == Unauthorized || strings.Contains(f.Detail, "not a symlink") {
 		return palette.Error

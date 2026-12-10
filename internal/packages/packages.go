@@ -31,6 +31,15 @@ type Backend interface {
 	Installed(ctx context.Context) ([]string, error)
 }
 
+// ProviderChecker is optionally implemented by package backends where a
+// package not installed by exact name may still be satisfied by another
+// installed package's Provides metadata.
+type ProviderChecker interface {
+	// ProvidedBy returns the installed package name that provides pkg, or ""
+	// when nothing provides it (or pkg itself is installed by exact name).
+	ProvidedBy(ctx context.Context, pkg string) (string, error)
+}
+
 // Runner runs a command and returns stdout; cancelling ctx kills the child process.
 type Runner interface {
 	Run(ctx context.Context, name string, args ...string) (string, error)
@@ -163,6 +172,24 @@ func (p *Paru) IsInstalled(ctx context.Context, pkg string) (bool, error) {
 		return false, nil
 	}
 	return false, err
+}
+
+// ProvidedBy returns the installed package name that satisfies pkg via
+// pacman Provides, or "" when pkg is missing or installed by its exact name.
+func (p *Paru) ProvidedBy(ctx context.Context, pkg string) (string, error) {
+	name := pacmanName(pkg)
+	out, err := p.Runner.Run(ctx, "pacman", "-Q", name)
+	if err == nil {
+		fields := strings.Fields(out)
+		if len(fields) > 0 && fields[0] != name {
+			return fields[0], nil
+		}
+		return "", nil
+	}
+	if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
+		return "", nil
+	}
+	return "", err
 }
 
 // Installed lists every installed package name via `pacman -Qq`.

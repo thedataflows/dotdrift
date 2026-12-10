@@ -16,6 +16,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"github.com/thedataflows/dotdrift/internal/facts"
+	"github.com/thedataflows/dotdrift/internal/ignore"
 	"github.com/thedataflows/dotdrift/internal/profile"
 )
 
@@ -75,6 +76,9 @@ type DotfileEntry struct {
 	// (Source is cleared downstream). Kept so status can attribute the
 	// authored file to this entry (orphan scan) instead of flagging it.
 	EditSource string
+	// Exclude lists slash-separated relative paths under a directory Source
+	// skipped due to .ignore files (including .ignore files themselves).
+	Exclude []string
 	Module     string
 	Layer      string
 	Scope      string
@@ -217,7 +221,7 @@ func Resolve(p *profile.Profile, f *facts.Facts) (*Plan, error) {
 			plan.Secrets[k] = v
 		}
 
-		entries, err := mergeDotfiles(base, host, user, scope)
+		entries, err := mergeDotfiles(p.Root, base, host, user, scope)
 		if err != nil {
 			return nil, err
 		}
@@ -349,7 +353,7 @@ func InputHash(p *profile.Profile, f *facts.Facts, plan *Plan) string {
 		for _, e := range entries {
 			for _, src := range []string{e.Source, e.EditSource} {
 				if src != "" {
-					hashSource(h, src)
+					hashSource(h, src, e.Exclude)
 				}
 			}
 		}
@@ -359,7 +363,7 @@ func InputHash(p *profile.Profile, f *facts.Facts, plan *Plan) string {
 
 // hashSource folds one source file (or directory tree, walked in name
 // order) into h.
-func hashSource(h hash.Hash, src string) {
+func hashSource(h hash.Hash, src string, exclude []string) {
 	info, err := os.Stat(src)
 	if err != nil {
 		fmt.Fprintf(h, "\n%s: %v", src, err)
@@ -370,7 +374,21 @@ func hashSource(h hash.Hash, src string) {
 		return
 	}
 	_ = filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
-		if err == nil && !d.IsDir() {
+		if err != nil {
+			return nil
+		}
+		if path != src {
+			if rel, rerr := filepath.Rel(src, path); rerr == nil {
+				relSlash := filepath.ToSlash(rel)
+				if ignore.IsIgnoreFile(d.Name()) || ignore.IsExcluded(relSlash, exclude) {
+					if d.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
+				}
+			}
+		}
+		if !d.IsDir() {
 			hashFile(h, path)
 		}
 		return nil
@@ -551,7 +569,7 @@ func checkEditTargetNotDir(moduleID, target string) error {
 		moduleID, target, expanded, target+"/<edit-id>")
 }
 
-func mergeDotfiles(base, host, user layerConfig, scope string) ([]DotfileEntry, error) {
+func mergeDotfiles(profileRoot string, base, host, user layerConfig, scope string) ([]DotfileEntry, error) {
 	moduleID := filepath.Base(base.path)
 	for _, target := range sortedDotfileKeys(base.cfg.Dotfiles) {
 		df := base.cfg.Dotfiles[target]
@@ -585,11 +603,21 @@ func mergeDotfiles(base, host, user layerConfig, scope string) ([]DotfileEntry, 
 	}
 
 	entries := make([]DotfileEntry, 0, len(chains))
+	ign := ignore.New(profileRoot)
 	for target, chain := range chains {
 		if len(chain) == 1 {
 			e, err := resolveDotfileWinner(target, chain[0], moduleID, base, host, user, scope, false)
 			if err != nil {
 				return nil, err
+			}
+			if !e.IsEdit() && e.Source != "" {
+				if info, serr := os.Stat(e.Source); serr == nil && info.IsDir() {
+					excl, xerr := ignore.CollectExcludes(profileRoot, e.Source)
+					if xerr != nil {
+						return nil, fmt.Errorf("module %s: dotfile %q: scan ignore rules for %q: %w", moduleID, target, e.Source, xerr)
+					}
+					e.Exclude = excl
+				}
 			}
 			entries = append(entries, e)
 			continue
@@ -602,7 +630,7 @@ func mergeDotfiles(base, host, user layerConfig, scope string) ([]DotfileEntry, 
 			}
 			layered = append(layered, e)
 		}
-		merged, err := expandLayeredDotfiles(moduleID, target, layered)
+		merged, err := expandLayeredDotfiles(ign, moduleID, target, layered)
 		if err != nil {
 			return nil, err
 		}
@@ -699,7 +727,7 @@ func resolveDotfileWinner(target string, winner dotfileWinner, moduleID string, 
 // expandLayeredDotfiles merges a defaults = true chain (lower layer first,
 // higher layer on top). Directory entries expand per relative file path so
 // lower-layer files survive while higher-layer files override matching paths.
-func expandLayeredDotfiles(moduleID, target string, layered []DotfileEntry) ([]DotfileEntry, error) {
+func expandLayeredDotfiles(ign *ignore.Matcher, moduleID, target string, layered []DotfileEntry) ([]DotfileEntry, error) {
 	var dirCount int
 	for _, e := range layered {
 		if e.IsEdit() || e.Source == "" {
@@ -729,6 +757,17 @@ func expandLayeredDotfiles(moduleID, target string, layered []DotfileEntry) ([]D
 		err := filepath.WalkDir(e.Source, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
+			}
+			if path != e.Source {
+				if ignore.IsIgnoreFile(d.Name()) {
+					return nil
+				}
+				if ign.Match(path, d.IsDir()) {
+					if d.IsDir() {
+						return filepath.SkipDir
+					}
+					return nil
+				}
 			}
 			if d.IsDir() {
 				return nil

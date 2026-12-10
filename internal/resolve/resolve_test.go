@@ -512,6 +512,42 @@ func TestMergeDotfiles_defaultsTrueWholeDirSymlinkErrors(t *testing.T) {
 	require.Contains(t, err.Error(), "defaults")
 }
 
+func TestResolve_ignoreFilesPopulateExcludeAndFilterDefaults(t *testing.T) {
+	root := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".ignore"), []byte("*.disabled\n"), 0o644))
+	baseDir := writeModule(t, root, "envd", `
+[dotfiles]
+"~/.config/env/" = { source = "env", mode = "symlink-each" }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(baseDir, "env"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "env", "a.conf"), []byte("a"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "env", "b.conf.disabled"), []byte("b"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "env", ".ignore"), []byte("local.bak\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(baseDir, "env", "local.bak"), []byte("bak"), 0o644))
+
+	plan, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.NoError(t, err)
+	require.Len(t, plan.Dotfiles.Entries, 1)
+	require.Equal(t, []string{".ignore", "b.conf.disabled", "local.bak"}, plan.Dotfiles.Entries[0].Exclude)
+
+	// With host defaults = true, ignored files and .ignore are omitted from expanded entries.
+	hostDir := writeOverlayModule(t, root, "hosts", "h", "envd", `
+[dotfiles]
+"~/.config/env/" = { source = "env", mode = "symlink-each", defaults = true }
+`)
+	require.NoError(t, os.MkdirAll(filepath.Join(hostDir, "env"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "env", "c.conf"), []byte("c"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(hostDir, "env", "d.disabled"), []byte("d"), 0o644))
+
+	plan2, err := loadAndResolve(t, root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.NoError(t, err)
+	var targets []string
+	for _, e := range plan2.Dotfiles.Entries {
+		targets = append(targets, e.Target)
+	}
+	require.Equal(t, []string{"~/.config/env/a.conf", "~/.config/env/c.conf"}, targets)
+}
+
 func TestResolveDotfileMode_unknownModeErrors(t *testing.T) {
 	root := t.TempDir()
 	dir := writeModule(t, root, "mod", `

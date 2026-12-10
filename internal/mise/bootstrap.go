@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/thedataflows/dotdrift/internal/ignore"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
@@ -113,6 +114,7 @@ type BootstrapFile struct {
 	Mode   string // copy | symlink | symlink-each | template (informative)
 
 	Template bool
+	Exclude  []string
 }
 
 // ResolveBootstrapFiles expands system-scope dotfile entries into individual
@@ -120,6 +122,7 @@ type BootstrapFile struct {
 // directory. sourceRoot must be an absolute path to the profile root.
 func ResolveBootstrapFiles(entries []resolve.DotfileEntry, sourceRoot, homeDir string) ([]BootstrapFile, error) {
 	var out []BootstrapFile
+	ign := ignore.New(sourceRoot)
 	for _, e := range entries {
 		target := expandHome(e.Target, homeDir)
 		sourceAbs := e.Source
@@ -135,6 +138,9 @@ func ResolveBootstrapFiles(entries []resolve.DotfileEntry, sourceRoot, homeDir s
 				if f.IsDir() {
 					continue
 				}
+				if ignore.IsIgnoreFile(f.Name()) || ignore.IsExcluded(f.Name(), e.Exclude) || ign.Match(filepath.Join(sourceAbs, f.Name()), false) {
+					continue
+				}
 				out = append(out, BootstrapFile{
 					Target: filepath.Join(target, f.Name()),
 					Source: filepath.Join(sourceAbs, f.Name()),
@@ -148,6 +154,7 @@ func ResolveBootstrapFiles(entries []resolve.DotfileEntry, sourceRoot, homeDir s
 			Source:   sourceAbs,
 			Mode:     e.Mode,
 			Template: e.Mode == "template",
+			Exclude:  e.Exclude,
 		})
 	}
 	return out, nil

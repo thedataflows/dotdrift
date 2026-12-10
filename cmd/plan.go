@@ -75,6 +75,7 @@ type planJSONDotfile struct {
 	Target string `json:"target"`
 	Source string `json:"source"`
 	Mode   string `json:"mode"`
+	Exclude []string `json:"exclude,omitempty"`
 	// Edit-entry fields (omitted for whole-file entries via omitempty).
 	Line     string `json:"line,omitempty"`
 	Block    string `json:"block,omitempty"`
@@ -187,6 +188,7 @@ func printPlanJSON(out io.Writer, plan *resolve.Plan, p *profile.Profile, f *fac
 			Target:   e.Target,
 			Source:   e.Source,
 			Mode:     e.Mode,
+			Exclude:  e.Exclude,
 			Line:     e.Line,
 			Block:    e.Block,
 			Comment:  e.Comment,

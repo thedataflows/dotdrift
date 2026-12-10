@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/thedataflows/dotdrift/internal/facts"
+	"github.com/thedataflows/dotdrift/internal/ignore"
 )
 
 // discover scans the module directories of every active layer — base, then
@@ -29,6 +30,7 @@ func (p *Profile) discover(root string, f *facts.Facts, tolerant bool) error {
 	}
 	byDir := make(map[string]int) // dirName → index in p.Modules
 	seenIDs := make(map[string]string)
+	ign := ignore.New(root)
 	for i, layerDir := range layers {
 		entries, err := os.ReadDir(layerDir)
 		if err != nil {
@@ -45,6 +47,9 @@ func (p *Profile) discover(root string, f *facts.Facts, tolerant bool) error {
 				continue
 			}
 			modPath := filepath.Join(layerDir, entry.Name())
+			if ign.Match(modPath, true) {
+				continue
+			}
 			mod, err := loadModule(modPath, entry.Name())
 			if err != nil {
 				if tolerant {

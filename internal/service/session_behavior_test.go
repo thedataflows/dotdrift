@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/thedataflows/dotdrift/internal/drift"
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/mise"
 	"github.com/thedataflows/dotdrift/internal/profile"
@@ -858,4 +859,104 @@ func TestSession_sudoEditsHandover(t *testing.T) {
 		require.NotContains(t, e, "dotfiles apply", "the elevated apply must not run through the piped runner")
 	}
 	require.Equal(t, OutcomeCompleted, res.Outcome)
+}
+
+// End-to-end live mise verification for issues 0165 and 0166: host defaults = true
+// applies base dotfiles first then host overrides on top, while .ignore files at
+// root and subdirectory levels exclude disabled/backup files from deploy, drift,
+// and orphan checks.
+func TestSession_liveMiseDefaultsAndIgnore(t *testing.T) {
+	if _, err := exec.LookPath("mise"); err != nil {
+		t.Skip("mise not on PATH")
+	}
+	root := t.TempDir()
+	home := t.TempDir()
+	stateDir := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("XDG_DATA_HOME", filepath.Join(home, ".local", "share"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, ".local", "state"))
+	t.Setenv("XDG_CACHE_HOME", filepath.Join(home, ".cache"))
+
+	write := func(rel, content string) {
+		p := filepath.Join(root, rel)
+		require.NoError(t, os.MkdirAll(filepath.Dir(p), 0o755))
+		require.NoError(t, os.WriteFile(p, []byte(content), 0o644))
+	}
+	write(".ignore", "*.disabled\n")
+	write("modules/envd/module.toml", `[dotfiles]
+"~/.config/envd/" = { source = "home/envd/", mode = "symlink-each" }
+`)
+	write("modules/envd/home/envd/chrome.conf", "base-chrome")
+	write("modules/envd/home/envd/default-gpu.conf", "base-gpu")
+	write("modules/envd/home/envd/fsr4.conf.disabled", "ignored")
+	write("modules/envd/home/envd/sub/.ignore", "*.bak\n")
+	write("modules/envd/home/envd/sub/ok.conf", "sub-ok")
+	write("modules/envd/home/envd/sub/skip.bak", "ignored-bak")
+	write("hosts/cri-pc/modules/envd/module.toml", `[dotfiles]
+"~/.config/envd/" = { source = "home/envd/", mode = "symlink-each", defaults = true }
+`)
+	write("hosts/cri-pc/modules/envd/home/envd/default-gpu.conf", "host-gpu")
+
+	write("modules/plain/module.toml", `[dotfiles]
+"~/.config/plain" = { source = "cfg", mode = "symlink-each" }
+`)
+	write("modules/plain/cfg/a.conf", "a")
+	write("modules/plain/cfg/off.disabled", "off")
+	write("modules/plain/cfg/.ignore", "tmp/\n")
+	write("modules/plain/cfg/tmp/x.conf", "x")
+
+	f := &facts.Facts{Hostname: "cri-pc", Username: "cri", OS: "linux", Backend: "paru"}
+	deps := ApplyDeps{
+		Detect:  func() (*facts.Facts, error) { return f, nil },
+		NewMise: func() *mise.Mise { m := mise.DefaultMise(); m.WorkDir = home; return m },
+	}
+	sess, err := NewApplyArea(deps).Start(context.Background(), ApplyOpts{
+		ProfilePath: root,
+		StatePath:   filepath.Join(stateDir, "state.json"),
+		Sections:    map[string]bool{"dotfiles": true},
+		Yes:         true,
+		Handover:    func(cmd *exec.Cmd) error { return cmd.Run() },
+	})
+	require.NoError(t, err)
+	var resolvedPlan *resolve.Plan
+	var loadedProf *profile.Profile
+	for ev := range sess.Events() {
+		if pr, ok := ev.(PlanResolved); ok {
+			resolvedPlan = pr.Plan
+			loadedProf = pr.Profile
+		}
+	}
+	res, err := sess.Wait()
+	require.NoError(t, err)
+	require.Equal(t, OutcomeCompleted, res.Outcome, "stepErr=%v", res.StepError)
+
+	link, err := os.Readlink(filepath.Join(home, ".config", "envd", "chrome.conf"))
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(root, "modules", "envd", "home", "envd", "chrome.conf"), link)
+
+	link, err = os.Readlink(filepath.Join(home, ".config", "envd", "default-gpu.conf"))
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(root, "hosts", "cri-pc", "modules", "envd", "home", "envd", "default-gpu.conf"), link)
+
+	link, err = os.Readlink(filepath.Join(home, ".config", "envd", "sub", "ok.conf"))
+	require.NoError(t, err)
+	require.Equal(t, filepath.Join(root, "modules", "envd", "home", "envd", "sub", "ok.conf"), link)
+
+	require.NoFileExists(t, filepath.Join(home, ".config", "envd", "fsr4.conf.disabled"))
+	require.NoFileExists(t, filepath.Join(home, ".config", "envd", "sub", ".ignore"))
+	require.NoFileExists(t, filepath.Join(home, ".config", "envd", "sub", "skip.bak"))
+
+	require.FileExists(t, filepath.Join(home, ".config", "plain", "a.conf"))
+	require.NoFileExists(t, filepath.Join(home, ".config", "plain", "off.disabled"))
+	require.NoFileExists(t, filepath.Join(home, ".config", "plain", ".ignore"))
+	require.NoDirExists(t, filepath.Join(home, ".config", "plain", "tmp"))
+
+	// Drift and orphan checks report clean.
+	pr := drift.DefaultProbes()
+	pr.HomeDir = home
+	for _, finding := range drift.Check(context.Background(), resolvedPlan, root, pr, drift.CheckOptions{}) {
+		require.Equal(t, drift.OK, finding.Status, "unexpected drift on %s: %s", finding.Item, finding.Detail)
+	}
+	require.Empty(t, drift.CheckOrphans(ModuleLayers(loadedProf)))
 }

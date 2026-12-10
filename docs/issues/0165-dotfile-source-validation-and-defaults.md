@@ -15,7 +15,7 @@ timestamp: 2026-12-10T00:00:00Z
 - **Assignee**: lead
 - **Related**: [contract invariant 8](../product/contract.md), [issue 0153](0153-absolute-dotfile-source-paths.md)
 - **Related code**: [`internal/profile/`](../../internal/profile/), [`internal/resolve/`](../../internal/resolve/)
-- **Closing commits**: none
+- **Closing commits**: bee9f29
 
 ## Summary
 

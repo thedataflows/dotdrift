@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/thedataflows/dotdrift/internal/ignore"
 	"github.com/thedataflows/dotdrift/internal/profile"
 )
 
@@ -55,6 +56,7 @@ func CheckOrphans(layers []ModuleLayer) []Finding {
 			continue
 		}
 		seen[ml.Path] = true
+		ign := ignore.New(profileRootForLayer(ml))
 		err := filepath.WalkDir(ml.Path, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				if os.IsNotExist(err) {
@@ -70,9 +72,12 @@ func CheckOrphans(layers []ModuleLayer) []Finding {
 				if d.Name() == "backups" && filepath.Dir(path) == ml.Path {
 					return filepath.SkipDir
 				}
+				if path != ml.Path && ign.Match(path, true) {
+					return filepath.SkipDir
+				}
 				return nil
 			}
-			if d.Name() == "module.toml" {
+			if d.Name() == "module.toml" || ignore.IsIgnoreFile(d.Name()) || ign.Match(path, false) {
 				return nil
 			}
 			// A symlinked directory that declarations reference through is a
@@ -335,6 +340,18 @@ func markTree(root string, referenced map[string]bool) {
 		}
 		return nil // unreadable/missing dirs already reported in dotfiles
 	})
+}
+
+// profileRootForLayer derives the profile root from a ModuleLayer path.
+func profileRootForLayer(ml ModuleLayer) string {
+	switch ml.Layer {
+	case "host", "user":
+		// <root>/hosts/<h>/modules/<dir> -> <root>
+		return filepath.Dir(filepath.Dir(filepath.Dir(filepath.Dir(ml.Path))))
+	default:
+		// <root>/modules/<dir> -> <root>
+		return filepath.Dir(filepath.Dir(ml.Path))
+	}
 }
 
 func isDir(path string) bool {

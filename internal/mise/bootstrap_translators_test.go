@@ -57,6 +57,21 @@ func TestResolveBootstrapFiles_symlinkEachExpandsDir(t *testing.T) {
 	require.Contains(t, targets, "/etc/systemd/system/b.timer")
 }
 
+func TestResolveBootstrapFiles_symlinkEachRespectsIgnoreAndExclude(t *testing.T) {
+	root := t.TempDir()
+	srcDir := filepath.Join(root, "units")
+	require.NoError(t, os.MkdirAll(srcDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(srcDir, "a.conf"), []byte("a"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(srcDir, "b.disabled"), []byte("b"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(srcDir, ".ignore"), []byte("*.disabled\n"), 0o644))
+
+	entries := []resolve.DotfileEntry{{Target: "/etc/env", Source: "units", Mode: "symlink-each", Exclude: []string{".ignore", "b.disabled"}}}
+	files, err := mise.ResolveBootstrapFiles(entries, root, "/h")
+	require.NoError(t, err)
+	require.Len(t, files, 1)
+	require.Equal(t, "/etc/env/a.conf", files[0].Target)
+}
+
 func TestResolveBootstrapFiles_symlinkEachMissingDir(t *testing.T) {
 	entries := []resolve.DotfileEntry{{Target: "/x", Source: "noexist", Mode: "symlink-each"}}
 	_, err := mise.ResolveBootstrapFiles(entries, t.TempDir(), "/h")

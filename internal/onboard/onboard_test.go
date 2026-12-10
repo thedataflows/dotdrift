@@ -1144,3 +1144,31 @@ func TestOnboard_userAndHostOverlays(t *testing.T) {
 		require.ErrorContains(t, err, "username required")
 	})
 }
+
+func TestOnboard_orphanAdoptionSkipsIgnoredFiles(t *testing.T) {
+	home := t.TempDir()
+	prof := t.TempDir()
+	isolateState(t)
+	require.NoError(t, os.MkdirAll(filepath.Join(home, ".config", "app"), 0o755))
+	require.NoError(t, writeFile(filepath.Join(home, ".config", "app", "live.conf"), "live"))
+	require.NoError(t, writeFile(filepath.Join(prof, ".ignore"), "*.disabled\n"))
+	modDir := filepath.Join(prof, "modules", "app")
+	require.NoError(t, writeFile(filepath.Join(modDir, "home", ".config", "app", "skip.disabled"), "skip"))
+	require.NoError(t, writeFile(filepath.Join(modDir, "home", ".config", "app", ".ignore"), "local.bak\n"))
+	require.NoError(t, writeFile(filepath.Join(modDir, "home", ".config", "app", "local.bak"), "bak"))
+
+	var out bytes.Buffer
+	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	require.NoError(t, o.Run(onboard.Options{
+		ProfileRoot: prof,
+		Paths:       []string{filepath.Join(home, ".config", "app", "live.conf")},
+		Module:      "app",
+		Home:        home,
+	}))
+	content, err := readFile(filepath.Join(modDir, "module.toml"))
+	require.NoError(t, err)
+	require.Contains(t, content, "live.conf")
+	require.NotContains(t, content, "skip.disabled")
+	require.NotContains(t, content, ".ignore")
+	require.NotContains(t, content, "local.bak")
+}

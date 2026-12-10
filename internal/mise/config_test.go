@@ -269,3 +269,21 @@ func TestDotfilesStep_forcePropagates(t *testing.T) {
 	require.NoError(t, step.Run(context.Background()))
 	require.True(t, fr.Force, "step Force must reach DotfilesApply")
 }
+
+func TestGenerateDotfiles_emitsExclude(t *testing.T) {
+	entries := []resolve.DotfileEntry{
+		{Target: "~/.config/env", Source: "/prof/env", Mode: "symlink-each", Exclude: []string{".ignore", "old.disabled"}},
+	}
+	out, err := mise.GenerateDotfiles(entries)
+	require.NoError(t, err)
+	var decoded struct {
+		Dotfiles map[string]struct {
+			Source  string   `toml:"source"`
+			Mode    string   `toml:"mode"`
+			Exclude []string `toml:"exclude"`
+		} `toml:"dotfiles"`
+	}
+	_, err = toml.Decode(out, &decoded)
+	require.NoError(t, err, "generated TOML must parse: %s", out)
+	require.Equal(t, []string{".ignore", "old.disabled"}, decoded.Dotfiles["~/.config/env"].Exclude)
+}

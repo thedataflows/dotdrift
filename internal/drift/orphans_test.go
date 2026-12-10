@@ -401,3 +401,21 @@ func TestCheckOrphans_overlayOnlyModule(t *testing.T) {
 	require.Equal(t, []string{"stale.md"}, groups["hosts/other"]["demo"],
 		"an overlay-only module's declared sources are referenced; extras are orphans")
 }
+
+func TestCheckOrphans_respectsIgnoreFilesAtAnyLevel(t *testing.T) {
+	root := t.TempDir()
+	writeTree(t, root, map[string]string{
+		".ignore":                              "*.disabled\n",
+		"modules/demo/module.toml":             "[dotfiles]\n\"~/.a\" = { source = \"a.conf\", mode = \"symlink\" }\n",
+		"modules/demo/a.conf":                  "managed",
+		"modules/demo/x.disabled":              "ignored by root",
+		"modules/demo/.ignore":                 "notes/\n",
+		"modules/demo/notes/todo.txt":          "ignored by module",
+		"modules/demo/real-orphan.txt":         "orphan",
+	})
+	fs := drift.CheckOrphans([]drift.ModuleLayer{
+		{Dir: "demo", Layer: "base", Path: filepath.Join(root, "modules", "demo")},
+	})
+	groups := orphanGroups(fs)
+	require.Equal(t, []string{"real-orphan.txt"}, groups["base"]["demo"])
+}

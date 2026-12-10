@@ -7,6 +7,7 @@ import (
 	"sort"
 
 	"github.com/thedataflows/dotdrift/internal/facts"
+	"github.com/thedataflows/dotdrift/internal/ignore"
 )
 
 // ReasonSuperuserOverlay is the Skip.Reason stamped on modules that exist only
@@ -45,6 +46,7 @@ func (p *Profile) markSuperuserOverlays(root string, f *facts.Facts, tolerant bo
 		return err
 	}
 	var skips []Skip
+	ign := ignore.New(root)
 	for _, entry := range entries {
 		name := entry.Name()
 		if !entry.IsDir() || name == f.Username {
@@ -65,6 +67,9 @@ func (p *Profile) markSuperuserOverlays(root string, f *facts.Facts, tolerant bo
 				continue
 			}
 			modPath := filepath.Join(usersDir, name, "modules", m.Name())
+			if ign.Match(modPath, true) {
+				continue
+			}
 			mod, err := loadModule(modPath, m.Name())
 			if err != nil {
 				if tolerant {

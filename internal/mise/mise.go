@@ -935,6 +935,13 @@ func GenerateDotfiles(entries []resolve.DotfileEntry) (string, error) {
 				tomlEscape(e.Target), tomlEscape(e.Source), tomlEscape(e.Template))
 		default: // whole-file, unchanged
 			fmt.Fprintf(&b, "\"%s\" = { source = \"%s\", mode = \"%s\"", tomlEscape(e.Target), tomlEscape(e.Source), tomlEscape(e.Mode))
+			if len(e.Exclude) > 0 {
+				quoted := make([]string, len(e.Exclude))
+				for i, ex := range e.Exclude {
+					quoted[i] = "\"" + tomlEscape(ex) + "\""
+				}
+				fmt.Fprintf(&b, ", exclude = [%s]", strings.Join(quoted, ", "))
+			}
 			if ds := deps[e.Target]; len(ds) > 0 {
 				quoted := make([]string, len(ds))
 				for i, d := range ds {

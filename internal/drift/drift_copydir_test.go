@@ -51,6 +51,15 @@ func TestCheck_dotfilesCopyDirEqual(t *testing.T) {
 	require.Equal(t, drift.OK, fs[0].Status)
 }
 
+func TestCheck_dotfilesCopyDirRespectsIgnore(t *testing.T) {
+	src, tgt := copyDirTrees(t,
+		map[string]string{"a.conf": "x", ".ignore": "*.disabled\n", "skip.disabled": "no"},
+		map[string]string{"a.conf": "x"})
+
+	fs := copyDirCheck(t, src, tgt)
+	require.Equal(t, drift.OK, fs[0].Status)
+}
+
 func TestCheck_dotfilesCopyDirDiffers(t *testing.T) {
 	src, tgt := copyDirTrees(t,
 		map[string]string{"a.conf": "new", "sub/b.conf": "y"},

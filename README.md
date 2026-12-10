@@ -155,6 +155,8 @@ A single `dotdrift apply` covers both scopes. User dotfiles apply as usual; syst
 
 Every dotfile operation creates the parent directory of its target when it does not exist — at either scope, for every mode (`symlink`, `symlink-each`, `copy`, `template`), and for edit entries (the parent of the edited file).
 
+On host or user layers, a `[dotfiles]` entry can set `defaults = true` (default `false`) to apply lower-layer dotfiles first (`base` -> `host` -> `user`) and override matching files on top (for `symlink-each` and directory `copy`). Place gitignore-compatible `.ignore` files at any directory level in a profile to exclude modules or files from discovery, directory deployment, drift checks, orphan scans, and onboard adoption.
+
 - At most one password prompt per apply (sudo timestamp cache) — none at all when already running as root or when the system files are already converged.
 - System-scope entries are marked `[system]` in `dotdrift plan`.
 - Packages self-elevate via the distro backend, and hooks carry their own inline privilege, so neither needs scope machinery.

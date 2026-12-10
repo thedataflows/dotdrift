@@ -2,6 +2,8 @@
 
 ## 2026-12-10
 
+* **Feat (ignore, issue [0166](issues/0166-gitignore-compatible-ignore-files.md))**: Added `internal/ignore` implementing gitignore-compatible `.ignore` files at any directory level (comments, blank lines, `!` negation, trailing `/` dir-only, anchoring, `*`/`?`/`[...]`/`**`, nested overrides). Wired across module discovery, directory dotfile deployment (`exclude = [...]` in generated `mise.toml` and `defaults = true` merges), drift checks (`ResolveBootstrapFiles`, `checkCopyDir`), orphan scans, onboard orphan adoption, and `InputHash`. `.ignore` files themselves are never deployed, adopted, or flagged as orphans. Verified end-to-end against live `mise 2026.12.6`.
+
 * **Feat (dotfiles, issue [0165](issues/0165-dotfile-source-validation-and-defaults.md))**: Resolve now fails on missing, broken-symlink, unreadable, or empty dotfile sources, rejects `..` segments that exit and re-enter a module directory, stops host/user declarations from silently falling back to base, and checks absolute sources unless produced by another entry in the plan. `[dotfiles]` entries accept optional `defaults = false` (`*bool`): `defaults = true` on host/user layers applies lower-layer dotfiles first and overlays the current layer on top; `defaults = true` on base errors and explicit `defaults = false` on base logs a warning.
 
 ## 2026-11-18

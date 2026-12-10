@@ -13,6 +13,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"github.com/thedataflows/dotdrift/internal/drift"
+	"github.com/thedataflows/dotdrift/internal/ignore"
 	"github.com/thedataflows/dotdrift/internal/mise"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/resolve"
@@ -251,7 +252,7 @@ func (o *Onboard) Run(opts Options) error {
 		for t := range entries {
 			claims[t] = true
 		}
-		adoptions := planAdoptions(moduleDir, refs, claims)
+		adoptions := planAdoptions(profRoot, moduleDir, refs, claims)
 		if opts.DryRun {
 			for _, a := range adoptions {
 				fmt.Fprintln(out, notice(true, a, label))
@@ -340,7 +341,7 @@ type adoption struct {
 // duplicate or nest each other; ponytail: a target another MODULE
 // already claims is not checked here — resolve fails loudly on
 // cross-module target conflicts instead.
-func planAdoptions(moduleDir string, referenced, claimed map[string]bool) []adoption {
+func planAdoptions(profileRoot, moduleDir string, referenced, claimed map[string]bool) []adoption {
 	// ponytail: shared namespace roots a dir unit must never claim, even
 	// with no declarations bounding the chain; upgrade path is
 	// configurability if real profiles ever need it.
@@ -352,9 +353,19 @@ func planAdoptions(moduleDir string, referenced, claimed map[string]bool) []adop
 	type counts struct{ total, orph int }
 	dirs := map[string]*counts{}
 	var orphans []string
+	ign := ignore.New(profileRoot)
 	_ = filepath.WalkDir(moduleDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || d.Name() == "module.toml" {
+		if err != nil {
 			return nil // absent/unreadable module dir: nothing to adopt
+		}
+		if d.IsDir() {
+			if path != moduleDir && ign.Match(path, true) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Name() == "module.toml" || ignore.IsIgnoreFile(d.Name()) || ign.Match(path, false) {
+			return nil
 		}
 		rel, rerr := filepath.Rel(moduleDir, path)
 		if rerr != nil {

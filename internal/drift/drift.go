@@ -19,6 +19,7 @@ import (
 
 	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/generate"
+	"github.com/thedataflows/dotdrift/internal/ignore"
 	"github.com/thedataflows/dotdrift/internal/mise"
 	"github.com/thedataflows/dotdrift/internal/palette"
 	"github.com/thedataflows/dotdrift/internal/profile"
@@ -488,9 +489,23 @@ func checkCopyDir(f mise.BootstrapFile, pr Probes) Finding {
 		return Finding{"dotfiles", f.Target, Drift, "missing", "", ""}
 	}
 	var missing, differ int
+	ign := ignore.New(f.Source)
 	walkErr := filepath.WalkDir(f.Source, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if path != f.Source {
+			rel, rerr := filepath.Rel(f.Source, path)
+			if rerr != nil {
+				return rerr
+			}
+			relSlash := filepath.ToSlash(rel)
+			if ignore.IsIgnoreFile(d.Name()) || ignore.IsExcluded(relSlash, f.Exclude) || ign.Match(path, d.IsDir()) {
+				if d.IsDir() {
+					return filepath.SkipDir
+				}
+				return nil
+			}
 		}
 		if d.IsDir() {
 			return nil

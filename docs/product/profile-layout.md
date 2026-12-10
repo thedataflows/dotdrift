@@ -597,7 +597,8 @@ over base; entries merge whole-entry by precedence, user > host > base):
   overlay copy deploys there and stays referenced.
 
 Files inside a module's layer directory that no declaration references
-(`module.toml` itself excluded) are **orphans**. `dotdrift status` scans
+(`module.toml` and `.ignore` files excluded, along with any path matched by
+`.ignore` rules) are **orphans**. `dotdrift status` scans
 EVERY layer directory in the profile — `modules/*`,
 `hosts/*/modules/*`, `users/*/modules/*` — regardless of the current
 host, user, or when-filter selection: orphans are profile-content drift,
@@ -659,6 +660,22 @@ onboard never adopts from it (its paths do not invert to live targets).
 Deeper `backups` directories are ordinary content. Generations are never
 pruned automatically — clean them by hand, and consider gitignoring
 `backups/` in the profile repository.
+
+### `.ignore` files
+
+Place `.ignore` files at any directory level in the profile (profile root,
+`modules/`, a module directory, or any subdirectory) to exclude paths using
+gitignore syntax (issue 0166): blank lines, `#` comments, `!` negation
+(never re-including inside an excluded parent directory), trailing `/` for
+directories only, leading or interior `/` anchoring to the `.ignore` file's
+directory, and `*`, `?`, `[...]`, and `**` wildcards. Deeper `.ignore` files
+override shallower ones.
+
+Dotdrift applies `.ignore` rules across module discovery, directory dotfile
+deployment (`symlink-each`, `copy`, and `defaults = true` directory merges),
+drift checks, orphan scans, onboard orphan adoption, and input hashing.
+`.ignore` files themselves are never deployed as dotfiles, flagged as orphans,
+or adopted by onboard.
 
 #### Restoring (`dotdrift restore`)
 

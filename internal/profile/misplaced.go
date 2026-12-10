@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/thedataflows/dotdrift/internal/ignore"
 )
 
 // ReasonMisplacedModule prefixes the Skip.Reason of a module directory that
@@ -22,6 +24,7 @@ const ReasonMisplacedModule = "misplaced"
 // rule the orphan scan follows).
 func (p *Profile) markMisplacedModules(root string) error {
 	var skips []Skip
+	ign := ignore.New(root)
 	for _, kind := range []string{"hosts", "users"} {
 		owners, err := os.ReadDir(filepath.Join(root, kind))
 		if err != nil {
@@ -41,6 +44,9 @@ func (p *Profile) markMisplacedModules(root string) error {
 			}
 			for _, child := range children {
 				if !child.IsDir() || child.Name() == "modules" {
+					continue
+				}
+				if ign.Match(filepath.Join(ownerDir, child.Name()), true) {
 					continue
 				}
 				mod, err := loadModule(filepath.Join(ownerDir, child.Name()), child.Name())

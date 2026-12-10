@@ -1,6 +1,7 @@
 package profile_test
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -59,4 +60,19 @@ func TestDiscover_missingOverlayDirsTolerated(t *testing.T) {
 	p, err := profile.Load(fixture(t, "simple"), &facts.Facts{Hostname: "myhost", Username: "cri"})
 	require.NoError(t, err)
 	require.Len(t, p.Modules, 2)
+}
+
+func TestDiscover_respectsIgnoreFiles(t *testing.T) {
+	root := t.TempDir()
+	for _, mod := range []string{"keep", "wip", "nested-skip"} {
+		d := filepath.Join(root, "modules", mod)
+		require.NoError(t, os.MkdirAll(d, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(d, "module.toml"), []byte(""), 0o644))
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(root, ".ignore"), []byte("modules/wip/\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(root, "modules", ".ignore"), []byte("nested-skip/\n"), 0o644))
+
+	p, err := profile.Load(root, &facts.Facts{Hostname: "h", Username: "u"})
+	require.NoError(t, err)
+	require.Equal(t, []string{"keep"}, selectedIDs(p))
 }

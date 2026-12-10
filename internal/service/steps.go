@@ -7,6 +7,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -451,6 +452,9 @@ type configPaths struct {
 	system, systemEdits                string
 	mounts, smb, shared                string
 	services                           string
+	// legacy is the <state>/mise/mise.toml an older version wrote. It is an
+	// ancestor of every step config, so apply removes it (issue 0173).
+	legacy string
 }
 
 func newConfigPaths(stateDir string) configPaths {
@@ -467,6 +471,15 @@ func newConfigPaths(stateDir string) configPaths {
 		smb:         join("smb"),
 		shared:      join("shared"),
 		services:    join("services"),
+		legacy:      filepath.Join(configDir, "mise.toml"),
+	}
+}
+
+// removeLegacyConfig deletes the stale ancestor config. A failure is only
+// logged: mise ignores the file because of MISE_CEILING_PATHS.
+func removeLegacyConfig(path string) {
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Warn().Err(err).Str("path", path).Msg("cannot remove legacy mise config")
 	}
 }
 

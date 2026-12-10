@@ -56,7 +56,7 @@ The `Ensure` result (success or failure) is memoized per `Mise` instance, so the
 
 # Trusting generated configs
 
-Generated `mise.toml` files live under the XDG state dir (`$XDG_STATE_HOME/dotdrift/profiles/<hash>/…`), which is outside mise's default trusted paths — unmodified mise refuses to parse them (`Config files in … are not trusted`). Whenever `ExecMise` invokes mise against a generated config (`EnsureAndInstall`, `DotfilesApply`, `RunTask`), the subprocess environment includes `MISE_TRUSTED_CONFIG_PATHS` covering the config's directory, merged with (never clobbering) any pre-existing user value of that variable, colon-separated. The env is derived per call and never mutates shared `Mise` state, so concurrent steps are race-free.
+Generated `mise.toml` files live under the XDG state dir (`$XDG_STATE_HOME/dotdrift/profiles/<hash>/…`), which is outside mise's default trusted paths — unmodified mise refuses to parse them (`Config files in … are not trusted`). Whenever `ExecMise` invokes mise against a generated config (`EnsureAndInstall`, `DotfilesApply`, `DotfilesApplySudoCmd`, `RunTaskCmd`, `Bootstrap`), the subprocess environment includes `MISE_TRUSTED_CONFIG_PATHS` covering the config's directory, merged with (never clobbering) any pre-existing user value of that variable, colon-separated. The env is derived per call and never mutates shared `Mise` state, so concurrent steps are race-free. The same env sets `MISE_CEILING_PATHS` to the parent of the config's directory, so mise does not read any `mise.toml` there or above it ([issue 0173](../issues/0173-isolate-mise-config-discovery.md)).
 
 # Testing
 

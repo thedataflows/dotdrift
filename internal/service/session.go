@@ -437,6 +437,7 @@ func (r *sessionRunner) run(ctx context.Context, spec *runSpec) {
 		r.finishPreStepFailure(res, &StepError{Step: "config", Err: fmt.Errorf("generate mise config: %w", err)})
 		return
 	}
+	removeLegacyConfig(spec.paths.legacy)
 	if err := writeBootstrapConfig(spec.paths.shared, applyCfg); err != nil {
 		r.finishPreStepFailure(res, &StepError{Step: "config", Err: fmt.Errorf("write mise config: %w", err)})
 		return

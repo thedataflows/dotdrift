@@ -160,3 +160,4 @@ use, plus emergent features and chores. Planned work lives in
 | [0170](0170-pacman-exact-package-name-check.md) | Match exact package names instead of Provides in pacman queries | done | medium |
 | [0171](0171-remove-dead-packages-present.md) | Remove dead Backend.Present package install methods | done | low |
 | [0172](0172-remove-unused-code-and-move-fake-runner.md) | Remove unused production helpers and move FakeRunner to misetest | done | low |
+| [0173](0173-isolate-mise-config-discovery.md) | Ancestor mise.toml files do not merge into step configs | done | high |

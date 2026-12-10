@@ -45,14 +45,15 @@ func TestInstallFailure_hintsNetworkAndPreseed(t *testing.T) {
 }
 
 // fakeMiseScript writes an executable fake `mise` that answers `--version`
-// and otherwise records the trust-relevant environment it was invoked with.
+// and otherwise records the trust and ceiling environment it was invoked with.
 func fakeMiseScript(t *testing.T, captureFile string) string {
 	t.Helper()
 	script := filepath.Join(t.TempDir(), "mise")
 	content := "#!/bin/sh\n" +
 		"if [ \"$1\" = \"--version\" ]; then echo 2026.11.9; exit 0; fi\n" +
 		fmt.Sprintf("echo \"TRUSTED=$MISE_TRUSTED_CONFIG_PATHS\" >> %q\n", captureFile) +
-		fmt.Sprintf("echo \"SENTINEL=$DOTDRIFT_TEST_SENTINEL\" >> %q\n", captureFile)
+		fmt.Sprintf("echo \"SENTINEL=$DOTDRIFT_TEST_SENTINEL\" >> %q\n", captureFile) +
+		fmt.Sprintf("echo \"CEILING=${MISE_CEILING_PATHS:-}\" >> %q\n", captureFile)
 	require.NoError(t, os.WriteFile(script, []byte(content), 0o755))
 	return script
 }
@@ -83,8 +84,11 @@ func captureLines(t *testing.T, captureFile string) []string {
 
 // Every ExecMise entry point that runs mise against a dotdrift-generated
 // config must pass MISE_TRUSTED_CONFIG_PATHS covering the config's directory,
-// or real mise rejects the config as untrusted (dogfood-found bug).
+// or real mise rejects the config as untrusted (dogfood-found bug). It must
+// also pass MISE_CEILING_PATHS set to the parent of that directory, so mise
+// config discovery stops there (issue 0173).
 func TestExecMise_trustsGeneratedConfigDir(t *testing.T) {
+	t.Setenv("MISE_CEILING_PATHS", "")
 	cases := []struct {
 		name   string
 		invoke func(ctx context.Context, em *ExecMise, cfg string) error
@@ -108,17 +112,20 @@ func TestExecMise_trustsGeneratedConfigDir(t *testing.T) {
 			require.NoError(t, tc.invoke(context.Background(), em, cfg))
 
 			lines := captureLines(t, capture)
-			require.Len(t, lines, 2, "fake mise must be invoked exactly once (version probe writes nothing)")
+			require.Len(t, lines, 3, "fake mise must be invoked exactly once (version probe writes nothing)")
 			require.Equal(t, "TRUSTED="+cfgDir, lines[0],
 				"mise subprocess env must trust the generated config's directory")
+			require.Equal(t, "CEILING="+filepath.Dir(cfgDir), lines[2],
+				"mise subprocess env must ceil config discovery at the step directory's parent")
 		})
 	}
 }
 
-// A pre-existing MISE_TRUSTED_CONFIG_PATHS value must be preserved and
-// extended (colon-separated), never overwritten.
+// A pre-existing MISE_TRUSTED_CONFIG_PATHS or MISE_CEILING_PATHS value must be
+// preserved and extended (colon-separated), never overwritten.
 func TestExecMise_trustMergesExistingTrustedPaths(t *testing.T) {
 	t.Setenv("MISE_TRUSTED_CONFIG_PATHS", "/user/trusted")
+	t.Setenv("MISE_CEILING_PATHS", "/user/ceiling")
 
 	capture := filepath.Join(t.TempDir(), "capture")
 	em := realExecMise(t, fakeMiseScript(t, capture))
@@ -129,6 +136,8 @@ func TestExecMise_trustMergesExistingTrustedPaths(t *testing.T) {
 	lines := captureLines(t, capture)
 	require.Equal(t, "TRUSTED=/user/trusted:"+cfgDir, lines[0],
 		"user's trusted paths must come first, generated dir appended")
+	require.Equal(t, "CEILING=/user/ceiling:"+filepath.Dir(cfgDir), lines[2],
+		"user's ceiling paths must come first, step parent appended")
 }
 
 // Mise.Env carries extra environment to the default exec path.

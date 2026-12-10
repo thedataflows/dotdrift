@@ -277,20 +277,36 @@ func (m *Mise) newOpCmd(ctx context.Context, extraEnv []string, name string, arg
 	return cmd
 }
 
-// trustEnv returns a MISE_TRUSTED_CONFIG_PATHS entry covering the directory
-// of configPath so mise accepts dotdrift-generated configs that live outside
-// its default trusted paths. Any pre-existing user value is preserved and the
-// generated dir is appended (colon-separated), never clobbered.
+// trustEnv returns the mise environment for a dotdrift-generated config:
+//   - MISE_TRUSTED_CONFIG_PATHS covers the directory of configPath, so mise
+//     accepts configs outside its default trusted paths.
+//   - MISE_CEILING_PATHS names the parent of that directory, so mise config
+//     discovery does not read any mise.toml above the step directory (issue
+//     0173). mise excludes the ceiling directory itself, so the step's own
+//     mise.toml and the global configs still load. Not set when the directory
+//     has no parent (filesystem root).
+//
+// Any pre-existing user value is preserved and the generated path is
+// appended (colon-separated), never clobbered.
 func trustEnv(configPath string) []string {
 	dir := filepath.Dir(configPath)
 	if abs, err := filepath.Abs(dir); err == nil {
 		dir = abs
 	}
-	value := dir
-	if existing := os.Getenv("MISE_TRUSTED_CONFIG_PATHS"); existing != "" {
-		value = existing + string(os.PathListSeparator) + dir
+	env := []string{"MISE_TRUSTED_CONFIG_PATHS=" + appendPath("MISE_TRUSTED_CONFIG_PATHS", dir)}
+	if ceiling := filepath.Dir(dir); ceiling != dir {
+		env = append(env, "MISE_CEILING_PATHS="+appendPath("MISE_CEILING_PATHS", ceiling))
 	}
-	return []string{"MISE_TRUSTED_CONFIG_PATHS=" + value}
+	return env
+}
+
+// appendPath returns the current value of the env variable key with path
+// appended as the last list entry.
+func appendPath(key, path string) string {
+	if existing := os.Getenv(key); existing != "" {
+		return existing + string(os.PathListSeparator) + path
+	}
+	return path
 }
 
 func defaultLookPath(name string) (string, error) {
@@ -618,9 +634,9 @@ var geteuid = os.Geteuid
 // dotfilesApplyArgv builds the argv for applying system-scope dotfiles:
 // directly as <mise> dotfiles apply when already root (EUID 0, e.g.
 // containers), otherwise elevated as sudo -E <mise> dotfiles apply. The -E
-// preserves the MISE_TRUSTED_CONFIG_PATHS entry the trust plumbing sets on
-// the sudo child environment, so the trust handling keeps working through
-// the elevation.
+// preserves the trustEnv entries (MISE_TRUSTED_CONFIG_PATHS and
+// MISE_CEILING_PATHS) set on the sudo child environment, so the trust and
+// ceiling handling keep working through the elevation.
 func dotfilesApplyArgv(euid int, misePath, configPath string, yes, force bool) []string {
 	args := []string{"dotfiles", "apply", "--cd", filepath.Dir(configPath)}
 	if yes {

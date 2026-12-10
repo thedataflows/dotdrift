@@ -886,3 +886,22 @@ func TestApply_stepConfigsHaveNoAncestorMiseToml(t *testing.T) {
 		}
 	}
 }
+
+// Upgrade path (issue 0173): a <state>/mise/mise.toml left by an older
+// dotdrift version is an ancestor of every step config. Apply must remove it.
+func TestApply_removesLegacyAncestorMiseToml(t *testing.T) {
+	dir := t.TempDir()
+	statePath := filepath.Join(dir, "state.json")
+	f := &facts.Facts{Hostname: "myhost", Username: "cri", OS: "linux", Backend: "paru"}
+	fk := stubApplyDeps(t, f)
+
+	legacy := filepath.Join(dir, "mise", "mise.toml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(legacy), 0o755))
+	require.NoError(t, os.WriteFile(legacy, []byte("[dotfiles]\n"), 0o644))
+
+	cmd := &ApplyCmd{deps: &fk.deps, Profile: scopeFixture(t), State: statePath, Yes: true}
+	require.NoError(t, cmd.Run())
+
+	_, err := os.Stat(legacy)
+	require.True(t, os.IsNotExist(err), "legacy %s must be removed on apply", legacy)
+}

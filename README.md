@@ -260,10 +260,10 @@ dotdrift restore --list ~/.config/easyeffects/db/easyeffectsrc
 
 ```bash
 dotdrift restore --dry-run ~/.config/easyeffects/db/easyeffectsrc
-# would restore: /home/cri/.config/easyeffects/db/easyeffectsrc (modules/easyeffects/backups/20260824-153000)
+# would restore: ~/.config/easyeffects/db/easyeffectsrc (modules/easyeffects/backups/20260824-153000)
 
 dotdrift restore ~/.config/easyeffects/db/easyeffectsrc
-# restored: /home/cri/.config/easyeffects/db/easyeffectsrc (modules/easyeffects/backups/20260824-153000)
+# restored: ~/.config/easyeffects/db/easyeffectsrc (modules/easyeffects/backups/20260824-153000)
 ```
 
 `--gen <timestamp>` picks an older generation (as shown by `--list`). System files (`/etc/...`) restore elevated via `sudo install -D -m <mode>` — at most one password prompt per run. A symlink sitting at the target is replaced, never written through.

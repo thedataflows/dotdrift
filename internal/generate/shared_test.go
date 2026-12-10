@@ -63,6 +63,21 @@ func TestPrintSummary(t *testing.T) {
 	require.Equal(t, "wrote "+dir+":\n  a.mount\n  b.mount\n  module.toml\n", out.String())
 }
 
+func TestPrintSummary_shortensHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	root := filepath.Join(home, "dotfiles")
+	sel := Selection{Layer: LayerBase, ModuleID: "media"}
+	dir, err := moduleDir(root, sel)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(dir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "module.toml"), []byte("x"), 0o644))
+
+	var out bytes.Buffer
+	require.NoError(t, PrintSummary(&out, root, sel))
+	require.Equal(t, "wrote ~/dotfiles/modules/media:\n  module.toml\n", out.String())
+}
+
 // InvokingUser resolves the current OS user's numeric ids and name.
 func TestInvokingUser(t *testing.T) {
 	uid, gid, username, err := InvokingUser()

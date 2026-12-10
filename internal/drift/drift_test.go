@@ -1047,3 +1047,45 @@ func TestCheck_toolsEmptyVersionUnknown(t *testing.T) {
 	require.Equal(t, drift.Unknown, f.Status)
 	require.Equal(t, "mise returned no version", f.Detail)
 }
+
+// Issue 0169: dotfile findings shorten paths inside pr.HomeDir to ~/... (items,
+// symlink targets in "points to ...", and stale symlink-each children).
+func TestCheck_dotfilesShortenHomePaths(t *testing.T) {
+	home := t.TempDir()
+	profRoot := filepath.Join(home, "dotfiles")
+	srcDir := filepath.Join(profRoot, "modules", "shell", "dir")
+	require.NoError(t, os.MkdirAll(srcDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(profRoot, "modules", "shell", "zshrc"), []byte("z"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(srcDir, "a.conf"), []byte("a"), 0o644))
+
+	otherLink := filepath.Join(home, "elsewhere", "zshrc")
+	tgtDir := filepath.Join(home, ".config", "app")
+	require.NoError(t, os.MkdirAll(tgtDir, 0o755))
+	require.NoError(t, os.Symlink(filepath.Join(srcDir, "removed.conf"), filepath.Join(tgtDir, "removed.conf")))
+
+	plan := &resolve.Plan{Dotfiles: resolve.DotfilesStep{Entries: []resolve.DotfileEntry{
+		{Target: "~/.zshrc", Source: "modules/shell/zshrc", Mode: "symlink", Module: "shell"},
+		{Target: "~/.config/app", Source: "modules/shell/dir", Mode: "symlink-each", Module: "shell"},
+	}}}
+	pr := drift.DefaultProbes()
+	pr.HomeDir = home
+	pr.Readlink = func(p string) (string, error) {
+		if p == filepath.Join(home, ".zshrc") {
+			return otherLink, nil
+		}
+		return os.Readlink(p)
+	}
+
+	var verbose bytes.Buffer
+	fs := drift.Check(context.Background(), plan, profRoot, pr, drift.CheckOptions{Verbose: &verbose})
+
+	zsh := findByItem(t, fs, "~/.zshrc")
+	require.Equal(t, drift.Drift, zsh.Status)
+	require.Equal(t, "points to ~/elsewhere/zshrc", zsh.Detail)
+	child := findByItem(t, fs, "~/.config/app/a.conf")
+	require.Equal(t, drift.Drift, child.Status)
+	stale := findByItem(t, fs, "~/.config/app/removed.conf")
+	require.Equal(t, drift.Drift, stale.Status)
+	require.Contains(t, verbose.String(), "checking dotfiles: ~/.zshrc")
+	require.NotContains(t, verbose.String(), home)
+}

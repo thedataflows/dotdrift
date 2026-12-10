@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/profile"
 )
 
@@ -69,7 +70,7 @@ func PrintSummary(out io.Writer, root string, sel Selection) error {
 	if err != nil {
 		return fmt.Errorf("read module dir %s: %w", dir, err)
 	}
-	if _, err := fmt.Fprintf(out, "wrote %s:\n", dir); err != nil {
+	if _, err := fmt.Fprintf(out, "wrote %s:\n", executil.ShortenHome(dir)); err != nil {
 		return err
 	}
 	for _, e := range entries {

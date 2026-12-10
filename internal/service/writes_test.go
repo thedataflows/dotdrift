@@ -166,7 +166,7 @@ func TestWrites_restore_restoresNewestOfWritableTarget(t *testing.T) {
 	require.Equal(t, "newest backup", string(got))
 	info, _ := os.Stat(target)
 	require.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "the backup's mode is restored")
-	require.Contains(t, out.String(), "restored: "+target+" (modules/app/backups/20260824-153000)")
+	require.Contains(t, out.String(), "restored: ~/.config/app/config.toml (modules/app/backups/20260824-153000)")
 	require.Contains(t, out.String(), "apply overwrites them again")
 }
 
@@ -274,7 +274,7 @@ func TestWrites_restore_dryRun(t *testing.T) {
 	var out strings.Builder
 	err := area.Restore(RestoreOpts{ProfilePath: root, Targets: []string{target}, DryRun: true, Out: &out})
 	require.NoError(t, err)
-	require.Contains(t, out.String(), "would restore: "+target+" (modules/app/backups/g1)")
+	require.Contains(t, out.String(), "would restore: ~/.config/app/config.toml (modules/app/backups/g1)")
 	got, _ := os.ReadFile(target)
 	require.Equal(t, "live", string(got), "dry-run writes nothing")
 }

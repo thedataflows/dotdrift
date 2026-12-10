@@ -282,13 +282,19 @@ node = "20"
 }
 
 func TestStatus_defaultsToProfileStatePath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	f := &facts.Facts{Hostname: "myhost", Username: "cri", OS: "linux", Backend: "paru"}
 	stubStatusDeps(t, f, allInstalledBackend{}, fakeMiseNoOp)
 	profile := statusMinimalProfile(t)
 
 	var buf bytes.Buffer
 	require.NoError(t, (&StatusCmd{Profile: profile, out: &buf}).Run())
-	require.Contains(t, buf.String(), "state: "+state.ProfileStatePath(profile))
+	want := executil.ShortenHomeWith(state.ProfileStatePath(profile), home)
+	require.True(t, strings.HasPrefix(want, "~/.local/state/"), "default state path shortens with ~/")
+	require.Contains(t, buf.String(), "state: "+want)
 }
 
 func TestStatus_verboseShowsProgress(t *testing.T) {
@@ -412,4 +418,3 @@ func TestStatus_diffFlagToolNotFoundErrors(t *testing.T) {
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "nonexistent-diff-tool-xyz")
 }
-

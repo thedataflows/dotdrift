@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/mise"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
@@ -42,7 +43,13 @@ func CheckConfD(plan *resolve.Plan, dir string, extraManaged []string) []Finding
 			continue
 		}
 		full := filepath.Join(dir, e.Name())
-		f := Finding{Section: "tools", Item: formatConfDPath(full, home), Status: Unmanaged,
+		absFull := full
+		if abs, err := filepath.Abs(full); err == nil {
+			absFull = abs
+		} else {
+			absFull = filepath.Clean(full)
+		}
+		f := Finding{Section: "tools", Item: executil.ShortenHomeWith(absFull, home), Status: Unmanaged,
 			Detail: "not written by dotdrift"}
 		if b, err := os.ReadFile(full); err == nil && mise.HasGeneratedMarker(b) {
 			f.Module = strings.TrimSuffix(e.Name(), ".toml")
@@ -51,26 +58,4 @@ func CheckConfD(plan *resolve.Plan, dir string, extraManaged []string) []Finding
 		out = append(out, f)
 	}
 	return out
-}
-
-// formatConfDPath displays path as ~/... when it lives inside home, and as a
-// clean absolute path otherwise (issue 0168).
-func formatConfDPath(path, home string) string {
-	if abs, err := filepath.Abs(path); err == nil {
-		path = abs
-	} else {
-		path = filepath.Clean(path)
-	}
-	if home == "" {
-		return path
-	}
-	home = filepath.Clean(home)
-	sep := string(filepath.Separator)
-	if home == sep {
-		return path
-	}
-	if rel, ok := strings.CutPrefix(path, home+sep); ok {
-		return "~/" + filepath.ToSlash(rel)
-	}
-	return path
 }

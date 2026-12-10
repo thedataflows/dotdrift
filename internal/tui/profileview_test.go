@@ -101,6 +101,7 @@ func TestProfileView_pendingThenLoaded(t *testing.T) {
 }
 
 func TestProfileView_rendersFactsAndResume(t *testing.T) {
+	t.Setenv("HOME", "/home/other")
 	stub, c := profileShell()
 	c = loadProfileView(t, c)
 
@@ -243,6 +244,7 @@ func TestProfileView_refreshKeys(t *testing.T) {
 }
 
 func TestViews_smallFrame(t *testing.T) {
+	t.Setenv("HOME", "/home/other")
 	_, c := profileShell()
 	c = loadProfileView(t, c)
 	c, _ = cstep(c, tea.WindowSizeMsg{Width: 64, Height: 24})

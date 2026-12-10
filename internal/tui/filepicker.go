@@ -27,6 +27,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/thedataflows/dotdrift/internal/executil"
 )
 
 // editKind names a field's input type (0094). kindText is the inline
@@ -473,7 +474,7 @@ func (p *filePicker) view(w, h int) string {
 		title = "select file"
 	}
 	lines := []string{p.th.modalTitle.Render(title), ""}
-	cwd := p.cwd
+	cwd := executil.ShortenHome(p.cwd)
 	if maxw := max(w-24, 20); len([]rune(cwd)) > maxw {
 		rs := []rune(cwd)
 		cwd = "…" + string(rs[len(rs)-maxw:])

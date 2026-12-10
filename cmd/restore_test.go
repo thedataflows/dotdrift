@@ -68,7 +68,7 @@ func TestRestore_restoresNewestBackupOfTarget(t *testing.T) {
 	info, err := os.Stat(target)
 	require.NoError(t, err)
 	require.Equal(t, os.FileMode(0o600), info.Mode().Perm(), "the backup's mode is restored")
-	require.Contains(t, out, "restored: "+target+" (modules/app/backups/20260824-153000)")
+	require.Contains(t, out, "restored: ~/.config/app/config.toml (modules/app/backups/20260824-153000)")
 	require.Contains(t, out, "apply overwrites them again", "a hint explains the drift consequence")
 }
 
@@ -97,7 +97,7 @@ func TestRestore_dryRunTouchesNothing(t *testing.T) {
 
 	out := runRestore(t, root, []string{target}, "", true)
 
-	require.Contains(t, out, "would restore: "+target)
+	require.Contains(t, out, "would restore: ~/.bashrc")
 	got, err := os.ReadFile(target)
 	require.NoError(t, err)
 	require.Equal(t, "live", string(got), "dry-run must not write")
@@ -205,7 +205,7 @@ func TestRestore_elevatedForUnwritableTarget(t *testing.T) {
 	require.Contains(t, calls[0], "install", "elevated copy installs the backup")
 	require.Contains(t, calls[0], "-m 0640", "elevated copy gets the backup's mode")
 	require.Contains(t, calls[0], target)
-	require.Contains(t, out, "restored: "+target)
+	require.Contains(t, out, "restored: ~/etc-root/app/demo.conf")
 }
 
 // --list browses generations: per module with file counts, and filtered to

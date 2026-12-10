@@ -29,6 +29,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/thedataflows/dotdrift/internal/drift"
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 	"github.com/thedataflows/dotdrift/internal/service"
@@ -368,7 +369,7 @@ func (m *Compositor) statusFindingLine(f *drift.Finding) string {
 	case drift.Unmanaged:
 		suffix = " (unmanaged)"
 	}
-	return fmt.Sprintf("  %s: %s - %s%s", mod, f.Item, f.Detail, suffix)
+	return fmt.Sprintf("  %s: %s - %s%s", mod, executil.ShortenHome(f.Item), f.Detail, suffix)
 }
 
 // statusFindingStyle picks the row hue: drift and unauthorized carry the
@@ -524,14 +525,15 @@ func (m *Compositor) statusJumpToOwner(f *drift.Finding) tea.Cmd {
 		case "dotfiles":
 			home, _ := os.UserHomeDir()
 			for _, e := range plan.Dotfiles.Entries {
-				if e.Module == owners[0] && e.Layer != "" && (e.Target == f.Item || expandHome(e.Target, home) == f.Item) {
+				if e.Module == owners[0] && e.Layer != "" && (e.Target == f.Item || expandHome(e.Target, home) == f.Item || executil.ShortenHomeWith(e.Target, home) == f.Item) {
 					layer = e.Layer
 					break
 				}
 			}
 		case "mounts":
+			home, _ := os.UserHomeDir()
 			for _, e := range plan.Mounts.Entries {
-				if e.Module == owners[0] && e.Layer != "" && e.Spec.Destination == f.Item {
+				if e.Module == owners[0] && e.Layer != "" && (e.Spec.Destination == f.Item || executil.ShortenHomeWith(e.Spec.Destination, home) == f.Item) {
 					layer = e.Layer
 					break
 				}
@@ -768,15 +770,16 @@ func (m *Compositor) statusDetailLines(w int) []string {
 	}
 	// The detail pane opens with a header strip and a status pill
 	// (0113): the section and item name the finding before its fields.
-	lines = append(lines, m.th.detailLine(f.Section+" · "+f.Item, w))
+	item := executil.ShortenHome(f.Item)
+	lines = append(lines, m.th.detailLine(f.Section+" · "+item, w))
 	lines = append(lines, m.statusPill(f))
 	kv("module", f.Module)
-	kv("item", f.Item)
+	kv("item", item)
 	kv("state", f.Status.String())
 	kv("detail", f.Detail)
 	if f.Section == "dotfiles" {
 		for _, e := range s.diffs {
-			if e.Target != f.Item {
+			if e.Target != f.Item && executil.ShortenHome(e.Target) != item {
 				continue
 			}
 			var db strings.Builder

@@ -54,7 +54,7 @@ func RenderPlanReport(w io.Writer, r *PlanRead, depTree []packages.PackageDeps) 
 	}
 	fmt.Fprintln(w, "dotfiles:")
 	for _, e := range plan.Dotfiles.Entries {
-		fmt.Fprintf(w, "  %s:\n", e.Target)
+		fmt.Fprintf(w, "  %s:\n", executil.ShortenHome(e.Target))
 		switch {
 		case e.Line != "":
 			fmt.Fprintf(w, "    line: %q\n", e.Line)
@@ -64,10 +64,10 @@ func RenderPlanReport(w io.Writer, r *PlanRead, depTree []packages.PackageDeps) 
 				fmt.Fprintf(w, "    comment: %q\n", e.Comment)
 			}
 		case e.Template != "":
-			fmt.Fprintf(w, "    source: %s\n", e.Source)
+			fmt.Fprintf(w, "    source: %s\n", executil.ShortenHome(e.Source))
 			fmt.Fprintf(w, "    template: %s\n", e.Template)
 		default:
-			fmt.Fprintf(w, "    source: %s\n", e.Source)
+			fmt.Fprintf(w, "    source: %s\n", executil.ShortenHome(e.Source))
 			fmt.Fprintf(w, "    mode: %s\n", e.Mode)
 		}
 		// System-scope entries are marked on the module line; user scope is
@@ -110,7 +110,7 @@ func RenderPlanReport(w io.Writer, r *PlanRead, depTree []packages.PackageDeps) 
 		fmt.Fprintln(w, "mounts:")
 		for _, e := range plan.Mounts.Entries {
 			fmt.Fprintf(w, "  %s: %s %s %s -> %s [%s][%s]",
-				e.Module, e.Name, e.Spec.Type, e.Spec.Source, e.Spec.Destination, e.Layer, e.Scope)
+				e.Module, e.Name, e.Spec.Type, executil.ShortenHome(e.Spec.Source), executil.ShortenHome(e.Spec.Destination), e.Layer, e.Scope)
 			if e.Spec.StartAt != "" {
 				fmt.Fprintf(w, " startat=%s", e.Spec.StartAt)
 			}
@@ -137,7 +137,7 @@ func RenderPlanReport(w io.Writer, r *PlanRead, depTree []packages.PackageDeps) 
 			if len(m.Spec.Shares) > 0 {
 				fmt.Fprintln(w, "    shares:")
 				for _, name := range slices.Sorted(maps.Keys(m.Spec.Shares)) {
-					fmt.Fprintf(w, "      %s -> %s\n", name, m.Spec.Shares[name].Path)
+					fmt.Fprintf(w, "      %s -> %s\n", name, executil.ShortenHome(m.Spec.Shares[name].Path))
 				}
 			}
 		}
@@ -149,9 +149,10 @@ func RenderPlanReport(w io.Writer, r *PlanRead, depTree []packages.PackageDeps) 
 // file, then the internal unified diff or the named external tool.
 func RenderDiff(w io.Writer, entries []DiffEntry, tool string, color bool) error {
 	for _, e := range entries {
-		fmt.Fprintf(w, "\n[%s] %s\n", e.Module, e.Target)
+		dispTarget := executil.ShortenHome(e.Target)
+		fmt.Fprintf(w, "\n[%s] %s\n", e.Module, dispTarget)
 		if tool == "internal" {
-			diff := drift.UnifiedDiff(e.Target, e.TargetContent, e.Source, e.SourceContent)
+			diff := drift.UnifiedDiff(dispTarget, e.TargetContent, executil.ShortenHome(e.Source), e.SourceContent)
 			fmt.Fprint(w, drift.ColorDiff(diff, color))
 		} else {
 			if err := externalDiff(tool, e.Target, e.Source, w); err != nil {
@@ -170,8 +171,8 @@ func RenderStatusHeader(w io.Writer, r *StatusRead) error {
 	if err != nil {
 		return err // already validated at load; unreachable double-check
 	}
-	fmt.Fprintf(w, "profile: %s\n", r.ProfilePath)
-	fmt.Fprintf(w, "state: %s\n", r.StatePath)
+	fmt.Fprintf(w, "profile: %s\n", executil.ShortenHome(r.ProfilePath))
+	fmt.Fprintf(w, "state: %s\n", executil.ShortenHome(r.StatePath))
 	// The resume line's MESSAGE carries a role hue on a TTY (the literal
 	// `resume: ` prefix stays plain): ok when clean, warn when a cursor
 	// is pending (an interrupted apply awaits resuming).

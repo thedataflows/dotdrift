@@ -276,6 +276,7 @@ func TestOnboardDialog_confirmsAndDryRun(t *testing.T) {
 // The restore dialog resolves targets to generations, pins an older one,
 // restores through the service, and skips a target that needs elevation.
 func TestRestoreDialog_generationPicking(t *testing.T) {
+	t.Setenv("HOME", "/home/cri")
 	fake := newFakeWrites()
 	target := "/home/cri/.config/app/config.toml"
 	sys := "/etc/stiff.conf"
@@ -306,7 +307,7 @@ func TestRestoreDialog_generationPicking(t *testing.T) {
 
 	// The plan landed: both rows show, the elevated one names what it needs.
 	view := d.View(newTheme(true))
-	require.Contains(t, view, target)
+	require.Contains(t, view, "~/.config/app/config.toml")
 	require.Contains(t, view, "terminal", "an elevated target names the handover it needs")
 
 	// Generation picking: the newest generation is the default (no Gen,
@@ -365,6 +366,7 @@ func TestGenerateDialog_layerChoice(t *testing.T) {
 // open dialog via Update — the dialog-level tests pin applyPlan; this
 // one pins the delivery, then walks the run through the same path.
 func TestRestoreDialog_planLandsThroughCompositor(t *testing.T) {
+	t.Setenv("HOME", "/home/cri")
 	target := "/home/cri/.config/app/config.toml"
 	sys := "/etc/stiff.conf"
 	_, c := wsShell(t, map[string]string{
@@ -400,7 +402,7 @@ func TestRestoreDialog_planLandsThroughCompositor(t *testing.T) {
 	c, _ = cstep(c, pm) // the delivery — dropped before the 0084 fix
 	require.True(t, d.resolved, "the plan lands through Update")
 	view := ansiRe.ReplaceAllString(d.View(newTheme(true)), "")
-	require.Contains(t, view, target, "the plan rows render")
+	require.Contains(t, view, "~/.config/app/config.toml", "the plan rows render")
 	require.Contains(t, view, "needs a terminal — run: dotdrift restore "+sys,
 		"the elevated target names what it needs")
 	require.Contains(t, view, "generation: newest", "the newest generation pins by default")

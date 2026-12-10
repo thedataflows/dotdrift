@@ -170,3 +170,36 @@ func TestPathUserWritable(t *testing.T) {
 	require.False(t, executil.PathUserWritable("/etc/dotdrift-probe.conf"),
 		"a path under root-owned /etc is not user-writable")
 }
+
+func TestShortenHomeWith(t *testing.T) {
+	cases := []struct {
+		name string
+		path string
+		home string
+		want string
+	}{
+		{"home exact", "/home/cri", "/home/cri", "~"},
+		{"home trailing slash", "/home/cri/", "/home/cri/", "~"},
+		{"child file", "/home/cri/.config/mise/conf.d/agy.toml", "/home/cri", "~/.config/mise/conf.d/agy.toml"},
+		{"preserves trailing slash", "/home/cri/.config/app/", "/home/cri", "~/.config/app/"},
+		{"sibling prefix unchanged", "/home/cri2/.config/app", "/home/cri", "/home/cri2/.config/app"},
+		{"outside home unchanged", "/etc/hosts", "/home/cri", "/etc/hosts"},
+		{"already tilde unchanged", "~/.zshrc", "/home/cri", "~/.zshrc"},
+		{"relative unchanged", "modules/shell/zshrc", "/home/cri", "modules/shell/zshrc"},
+		{"plain label unchanged", "ripgrep", "/home/cri", "ripgrep"},
+		{"empty home unchanged", "/home/cri/.zshrc", "", "/home/cri/.zshrc"},
+		{"root home unchanged", "/etc/hosts", "/", "/etc/hosts"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			require.Equal(t, tc.want, executil.ShortenHomeWith(tc.path, tc.home))
+		})
+	}
+}
+
+func TestShortenHome_usesEnvHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	require.Equal(t, "~/.config/foo", executil.ShortenHome(filepath.Join(home, ".config", "foo")))
+	require.Equal(t, "/etc/hosts", executil.ShortenHome("/etc/hosts"))
+}

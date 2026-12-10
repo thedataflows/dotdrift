@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"sort"
 
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/service"
 )
 
@@ -105,7 +106,7 @@ func (c *RestoreCmd) list(profilePath string) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "%s:\n", spec)
+		fmt.Fprintf(out, "%s:\n", executil.ShortenHomeWith(target, home))
 		byModule := hits[target]
 		var lines []string
 		for dir, list := range byModule {

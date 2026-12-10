@@ -18,6 +18,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/service"
 )
@@ -146,8 +147,8 @@ func (m *Compositor) profileBody(w int) string {
 		addCard("FACTS", lines)
 	}
 	var lines []string
-	row(&lines, "profile", r.ProfilePath)
-	row(&lines, "state", r.StatePath)
+	row(&lines, "profile", executil.ShortenHome(r.ProfilePath))
+	row(&lines, "state", executil.ShortenHome(r.StatePath))
 	// The resume rule is Status's (RenderStatusHeader): clean unless a
 	// cursor is pending. A pending message carries the warn hue (the
 	// reasonMark amber); the clean message renders as a plain value.

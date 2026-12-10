@@ -8,6 +8,7 @@ import (
 
 	"charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/generate"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/service"
@@ -512,15 +513,16 @@ func (d *restoreDialog) pickLabel(item service.RestorePlanItem, focused bool) st
 	if focused {
 		mark = "> "
 	}
+	disp := executil.ShortenHome(item.Target)
 	if item.Elevated {
-		return mark + item.Target + "\n    needs a terminal — run: dotdrift restore " + item.Target
+		return mark + disp + "\n    needs a terminal — run: dotdrift restore " + disp
 	}
 	gens := d.gens[item.Target]
 	pin := "newest"
 	if i, ok := d.picked[item.Target]; ok && gens != nil && i > 0 && i < len(gens) {
 		pin = gens[i]
 	}
-	return mark + item.Target + "\n    generation: " + pin + "  (" + item.Label + ")  (< > to change)"
+	return mark + disp + "\n    generation: " + pin + "  (" + item.Label + ")  (< > to change)"
 }
 
 func (d *restoreDialog) HandleKey(key string) tea.Cmd {

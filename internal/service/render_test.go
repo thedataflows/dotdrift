@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -74,4 +75,58 @@ func TestRender_statusSummary_golden(t *testing.T) {
 	require.NoError(t, RenderStatusHeader(&buf, r))
 	RenderStatusNote(&buf, r)
 	requireGoldenSub(t, "status-summary.golden", buf.String(), map[string]string{dir: "$PROFILE"})
+}
+
+// Issue 0169: canonical text renderers display ~/... for paths under HOME.
+func TestRender_shortensHomePaths(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", "")
+
+	profDir := filepath.Join(home, "dotfiles")
+	statePath := filepath.Join(home, ".local", "state", "dotdrift", "state.json")
+	require.NoError(t, os.MkdirAll(filepath.Join(profDir, "modules", "demo"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(profDir, "modules", "demo", "rc"), []byte("new\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(profDir, "modules", "demo", "module.toml"), []byte(
+		"id = \"demo\"\n\n[dotfiles]\n\"~/.demorc\" = { source = \"rc\", mode = \"copy\" }\n"), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(home, ".demorc"), []byte("old\n"), 0o644))
+
+	f := &facts.Facts{Hostname: "myhost", Username: "cri", OS: "linux", Backend: "paru"}
+	area := NewReadsArea(ReadsDeps{
+		Detect:        func() (*facts.Facts, error) { return f, nil },
+		OtherAccounts: func(string, *facts.Facts) ([]profile.Account, error) { return nil, nil },
+	}.WithDefaults())
+
+	pr, err := area.Plan(profDir, nil, f)
+	require.NoError(t, err)
+	var planBuf bytes.Buffer
+	require.NoError(t, RenderPlanReport(&planBuf, pr, nil))
+	require.Contains(t, planBuf.String(), "source: ~/dotfiles/modules/demo/rc")
+	require.NotContains(t, planBuf.String(), home)
+
+	entries, err := area.Diff(pr.Plan, profDir)
+	require.NoError(t, err)
+	var diffBuf bytes.Buffer
+	require.NoError(t, RenderDiff(&diffBuf, entries, "internal", false))
+	require.Contains(t, diffBuf.String(), "[demo] ~/.demorc")
+	require.Contains(t, diffBuf.String(), "--- ~/.demorc")
+	require.Contains(t, diffBuf.String(), "+++ ~/dotfiles/modules/demo/rc")
+	require.NotContains(t, diffBuf.String(), home)
+
+	sr, err := area.Status(t.Context(), StatusOpts{
+		ProfilePath: profDir,
+		StatePath:   statePath,
+		ProbesFor: func(*facts.Facts) drift.Probes {
+			p := drift.DefaultProbes()
+			p.HomeDir = home
+			return p
+		},
+	})
+	require.NoError(t, err)
+	var statusBuf bytes.Buffer
+	require.NoError(t, RenderStatusHeader(&statusBuf, sr))
+	require.Contains(t, statusBuf.String(), "profile: ~/dotfiles")
+	require.Contains(t, statusBuf.String(), "state: ~/.local/state/dotdrift/state.json")
+	require.Contains(t, statusBuf.String(), "demo: ~/.demorc - content differs")
+	require.NotContains(t, statusBuf.String(), home)
 }

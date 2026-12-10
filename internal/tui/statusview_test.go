@@ -507,6 +507,7 @@ func TestStatusView_detailScrolls(t *testing.T) {
 }
 
 func TestStatusView_golden(t *testing.T) {
+	t.Setenv("HOME", "/home/other")
 	stub, c := statusShell(statusFixtureRead())
 	stub.diffs = []service.DiffEntry{{
 		Module:        "base",

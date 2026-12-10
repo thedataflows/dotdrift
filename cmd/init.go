@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/rs/zerolog/log"
+	"github.com/thedataflows/dotdrift/internal/executil"
 )
 
 // runGit executes git in dir; swapped out by tests.
@@ -57,7 +58,7 @@ func (c *InitCmd) create() error {
 	if err := runGit(c.Path, "init", "-q"); err != nil {
 		log.Warn().Err(err).Str("path", c.Path).Msg("git init failed; profile created without git")
 	}
-	fmt.Printf("Initialized profile at %s\n", c.Path)
+	fmt.Printf("Initialized profile at %s\n", executil.ShortenHome(c.Path))
 	return nil
 }
 
@@ -77,7 +78,7 @@ func (c *InitCmd) clone() error {
 	if _, err := os.Stat(filepath.Join(target, "dotdrift.toml")); err != nil {
 		return fmt.Errorf("cloned repository at %s is not a dotdrift profile: missing dotdrift.toml", target)
 	}
-	fmt.Printf("Cloned profile from %s into %s\n", c.Path, target)
+	fmt.Printf("Cloned profile from %s into %s\n", c.Path, executil.ShortenHome(target))
 	return nil
 }
 

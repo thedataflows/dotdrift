@@ -10,6 +10,7 @@ import (
 
 	"github.com/rs/zerolog/log"
 	"github.com/thedataflows/dotdrift/internal/apply"
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
@@ -304,7 +305,7 @@ func (s *DotfilesStep) OverwriteTargets() []string {
 			}
 		}
 		if _, err := os.Lstat(p); err == nil {
-			out = append(out, e.Target)
+			out = append(out, executil.ShortenHome(e.Target))
 		}
 	}
 	return out

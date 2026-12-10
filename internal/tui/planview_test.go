@@ -116,6 +116,7 @@ func TestPlanSectionLines_dropsDuplicatedHeader(t *testing.T) {
 }
 
 func TestPlanView_diffToggle(t *testing.T) {
+	t.Setenv("HOME", "/home/cri")
 	stub, c := planShell(planFixtureRead())
 	stub.diffs = []service.DiffEntry{{
 		Module:        "shell",
@@ -127,16 +128,16 @@ func TestPlanView_diffToggle(t *testing.T) {
 	c = loadPlanView(t, c)
 
 	frame := ansiRe.ReplaceAllString(c.View().Content, "")
-	require.NotContains(t, frame, "[shell] /home/cri/.zshrc", "the diff list is hidden by default")
+	require.NotContains(t, frame, "[shell] ~/.zshrc", "the diff list is hidden by default")
 
 	c = cpress(c, "d")
 	frame = ansiRe.ReplaceAllString(c.View().Content, "")
-	require.Contains(t, frame, "[shell] /home/cri/.zshrc", "d shows the copy-mode diff list")
+	require.Contains(t, frame, "[shell] ~/.zshrc", "d shows the copy-mode diff list")
 	require.NotContains(t, frame, "  - firefox", "the diff list replaces the section entries")
 
 	c = cpress(c, "d")
 	frame = ansiRe.ReplaceAllString(c.View().Content, "")
-	require.NotContains(t, frame, "[shell] /home/cri/.zshrc")
+	require.NotContains(t, frame, "[shell] ~/.zshrc")
 	require.Contains(t, frame, "  - firefox", "d again restores the section entries")
 }
 
@@ -216,6 +217,7 @@ func TestPlanView_detailScrolls(t *testing.T) {
 }
 
 func TestPlanView_golden(t *testing.T) {
+	t.Setenv("HOME", "/home/other")
 	stub, c := planShell(planFixtureRead())
 	stub.diffs = []service.DiffEntry{{
 		Module:        "shell",

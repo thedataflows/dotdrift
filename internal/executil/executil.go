@@ -150,3 +150,40 @@ func PathUserWritable(path string) bool {
 		p = parent
 	}
 }
+
+// ShortenHome replaces a leading current-user home directory prefix in an
+// absolute path with "~" (issue 0169). Relative paths, non-path strings,
+// and paths outside the home directory pass through unchanged.
+func ShortenHome(path string) string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return path
+	}
+	return ShortenHomeWith(path, home)
+}
+
+// ShortenHomeWith replaces a leading home directory prefix in an absolute
+// path with "~" using a strict path-segment boundary so sibling paths like
+// /home/user2/... do not match /home/user.
+func ShortenHomeWith(path, home string) string {
+	if path == "" || home == "" || !filepath.IsAbs(path) {
+		return path
+	}
+	cleanPath := filepath.Clean(path)
+	cleanHome := filepath.Clean(home)
+	sep := string(filepath.Separator)
+	if cleanHome == sep {
+		return path
+	}
+	if cleanPath == cleanHome {
+		return "~"
+	}
+	if rel, ok := strings.CutPrefix(cleanPath, cleanHome+sep); ok {
+		out := "~/" + filepath.ToSlash(rel)
+		if strings.HasSuffix(path, sep) {
+			out += "/"
+		}
+		return out
+	}
+	return path
+}

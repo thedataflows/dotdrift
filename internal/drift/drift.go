@@ -316,14 +316,14 @@ func checkDotfiles(plan *resolve.Plan, profileRoot string, pr Probes) []probeTas
 			tasks = append(tasks, probeTask{
 				section: "dotfiles",
 				module:  e.Module,
-				item:    e.Target,
+				item:    executil.ShortenHomeWith(e.Target, pr.HomeDir),
 				run:     func(ctx context.Context) Finding { return checkDotfileEdit(e, pr) },
 			})
 			continue
 		}
 		files, err := mise.ResolveBootstrapFiles([]resolve.DotfileEntry{e}, profileRoot, pr.HomeDir)
 		if err != nil {
-			target := e.Target
+			target := executil.ShortenHomeWith(e.Target, pr.HomeDir)
 			errMsg := err.Error()
 			tasks = append(tasks, probeTask{
 				section: "dotfiles",
@@ -339,7 +339,7 @@ func checkDotfiles(plan *resolve.Plan, profileRoot string, pr Probes) []probeTas
 			tasks = append(tasks, probeTask{
 				section: "dotfiles",
 				module:  e.Module,
-				item:    f.Target,
+				item:    executil.ShortenHomeWith(f.Target, pr.HomeDir),
 				run: func(ctx context.Context) Finding {
 					return checkDotfileFile(f, pr)
 				},
@@ -383,7 +383,7 @@ func staleChildren(tgtDir, srcDir string, pr Probes) []Finding {
 		if os.IsNotExist(err) {
 			return nil // missing dir already reported per child
 		}
-		return []Finding{{"dotfiles", tgtDir, Unknown, err.Error(), "", ""}}
+		return []Finding{{"dotfiles", executil.ShortenHomeWith(tgtDir, pr.HomeDir), Unknown, err.Error(), "", ""}}
 	}
 	prefix := srcDir + string(filepath.Separator)
 	var stale []Finding
@@ -399,30 +399,32 @@ func staleChildren(tgtDir, srcDir string, pr Probes) []Finding {
 		if pr.Stat == nil {
 			continue
 		}
+		item := executil.ShortenHomeWith(child, pr.HomeDir)
 		exists, err := pr.Stat(link)
 		if err != nil {
-			stale = append(stale, Finding{"dotfiles", child, Unknown, err.Error(), "", ""})
+			stale = append(stale, Finding{"dotfiles", item, Unknown, err.Error(), "", ""})
 			continue
 		}
 		if !exists {
-			stale = append(stale, Finding{"dotfiles", child, Drift, "stale link: source removed", "", ""})
+			stale = append(stale, Finding{"dotfiles", item, Drift, "stale link: source removed", "", ""})
 		}
 	}
 	return stale
 }
 
 func checkDotfileFile(f mise.BootstrapFile, pr Probes) Finding {
+	item := executil.ShortenHomeWith(f.Target, pr.HomeDir)
 	switch f.Mode {
 	case "symlink", "symlink-each":
 		target, err := pr.Readlink(f.Target)
 		if err != nil {
 			if os.IsNotExist(err) {
-				return Finding{"dotfiles", f.Target, Drift, "missing", "", ""}
+				return Finding{"dotfiles", item, Drift, "missing", "", ""}
 			}
-			return Finding{"dotfiles", f.Target, Drift, "not a symlink", "", ""}
+			return Finding{"dotfiles", item, Drift, "not a symlink", "", ""}
 		}
 		if target != f.Source {
-			return Finding{"dotfiles", f.Target, Drift, fmt.Sprintf("points to %s", target), "", ""}
+			return Finding{"dotfiles", item, Drift, fmt.Sprintf("points to %s", executil.ShortenHomeWith(target, pr.HomeDir)), "", ""}
 		}
 		// The link points at the right path — validate the source still
 		// exists: a deleted source leaves a dangling link that would
@@ -430,49 +432,49 @@ func checkDotfileFile(f mise.BootstrapFile, pr Probes) Finding {
 		if pr.Stat != nil {
 			exists, err := pr.Stat(f.Source)
 			if err != nil {
-				return Finding{"dotfiles", f.Target, Unknown, err.Error(), "", ""}
+				return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 			}
 			if !exists {
-				return Finding{"dotfiles", f.Target, Drift, "source missing (dangling link)", "", ""}
+				return Finding{"dotfiles", item, Drift, "source missing (dangling link)", "", ""}
 			}
 		}
-		return Finding{"dotfiles", f.Target, OK, "", "", ""}
+		return Finding{"dotfiles", item, OK, "", "", ""}
 	case "copy":
 		// A directory source copies a whole tree (issue 0035): compare every
 		// source file against its target counterpart instead of reading the
 		// source as a single file (which fails with "is a directory").
 		if pr.StatDir != nil {
 			if isDir, err := pr.StatDir(f.Source); err != nil {
-				return Finding{"dotfiles", f.Target, Unknown, err.Error(), "", ""}
+				return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 			} else if isDir {
 				return checkCopyDir(f, pr)
 			}
 		}
 		src, err := pr.ReadFile(f.Source)
 		if err != nil {
-			return Finding{"dotfiles", f.Target, Unknown, err.Error(), "", ""}
+			return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 		}
 		tgt, err := pr.ReadFile(f.Target)
 		if err != nil {
 			if os.IsNotExist(err) {
-				return Finding{"dotfiles", f.Target, Drift, "missing", "", ""}
+				return Finding{"dotfiles", item, Drift, "missing", "", ""}
 			}
-			return Finding{"dotfiles", f.Target, Unknown, err.Error(), "", ""}
+			return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 		}
 		if bytes.Equal(src, tgt) {
-			return Finding{"dotfiles", f.Target, OK, "", "", ""}
+			return Finding{"dotfiles", item, OK, "", "", ""}
 		}
-		return Finding{"dotfiles", f.Target, Drift, "content differs", "", ""}
+		return Finding{"dotfiles", item, Drift, "content differs", "", ""}
 	case "template":
 		if _, err := pr.ReadFile(f.Target); err != nil {
 			if os.IsNotExist(err) {
-				return Finding{"dotfiles", f.Target, Drift, "missing", "", ""}
+				return Finding{"dotfiles", item, Drift, "missing", "", ""}
 			}
-			return Finding{"dotfiles", f.Target, Unknown, err.Error(), "", ""}
+			return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 		}
-		return Finding{"dotfiles", f.Target, OK, "", "", ""}
+		return Finding{"dotfiles", item, OK, "", "", ""}
 	}
-	return Finding{"dotfiles", f.Target, Unknown, fmt.Sprintf("unrecognized mode %q", f.Mode), "", ""}
+	return Finding{"dotfiles", item, Unknown, fmt.Sprintf("unrecognized mode %q", f.Mode), "", ""}
 }
 
 // checkCopyDir probes a whole-directory copy target: every file in the
@@ -481,12 +483,13 @@ func checkDotfileFile(f mise.BootstrapFile, pr Probes) Finding {
 // read through the (possibly elevated) ReadFile probe. Extra target-only
 // files are not drift — copy never deletes.
 func checkCopyDir(f mise.BootstrapFile, pr Probes) Finding {
+	item := executil.ShortenHomeWith(f.Target, pr.HomeDir)
 	isDir, err := pr.StatDir(f.Target)
 	if err != nil {
-		return Finding{"dotfiles", f.Target, Unknown, err.Error(), "", ""}
+		return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 	}
 	if !isDir {
-		return Finding{"dotfiles", f.Target, Drift, "missing", "", ""}
+		return Finding{"dotfiles", item, Drift, "missing", "", ""}
 	}
 	var missing, differ int
 	ign := ignore.New(f.Source)
@@ -532,10 +535,10 @@ func checkCopyDir(f mise.BootstrapFile, pr Probes) Finding {
 		return nil
 	})
 	if walkErr != nil {
-		return Finding{"dotfiles", f.Target, Unknown, walkErr.Error(), "", ""}
+		return Finding{"dotfiles", item, Unknown, walkErr.Error(), "", ""}
 	}
 	if missing == 0 && differ == 0 {
-		return Finding{"dotfiles", f.Target, OK, "", "", ""}
+		return Finding{"dotfiles", item, OK, "", "", ""}
 	}
 	var parts []string
 	if missing > 0 {
@@ -544,7 +547,7 @@ func checkCopyDir(f mise.BootstrapFile, pr Probes) Finding {
 	if differ > 0 {
 		parts = append(parts, fmt.Sprintf("%d file(s) differ", differ))
 	}
-	return Finding{"dotfiles", f.Target, Drift, strings.Join(parts, ", "), "", ""}
+	return Finding{"dotfiles", item, Drift, strings.Join(parts, ", "), "", ""}
 }
 
 // checkDotfileEdit probes an edit entry (line/block/template) against the live
@@ -563,30 +566,31 @@ func checkCopyDir(f mise.BootstrapFile, pr Probes) Finding {
 //   - template edit → marker presence only (rendering needs mise's tera engine;
 //     consistent with the whole-file template existence-only check).
 func checkDotfileEdit(e resolve.DotfileEntry, pr Probes) Finding {
+	item := executil.ShortenHomeWith(e.Target, pr.HomeDir)
 	file, id := resolve.SplitEditTarget(e.Target)
 	file = expandHome(file, pr.HomeDir)
 
 	// Symlink refusal: Readlink succeeds only for a symlink.
 	if _, err := pr.Readlink(file); err == nil {
-		return Finding{"dotfiles", e.Target, Drift, "target is a symlink", "", ""}
+		return Finding{"dotfiles", item, Drift, "target is a symlink", "", ""}
 	}
 
 	content, err := pr.ReadFile(file)
 	if err != nil {
 		if os.IsNotExist(err) {
-			return Finding{"dotfiles", e.Target, Drift, "missing", "", ""}
+			return Finding{"dotfiles", item, Drift, "missing", "", ""}
 		}
-		return Finding{"dotfiles", e.Target, Unknown, err.Error(), "", ""}
+		return Finding{"dotfiles", item, Unknown, err.Error(), "", ""}
 	}
 	lines := strings.Split(string(content), "\n")
 
 	if e.Line != "" {
 		for _, l := range lines {
 			if l == e.Line {
-				return Finding{"dotfiles", e.Target, OK, "", "", ""}
+				return Finding{"dotfiles", item, OK, "", "", ""}
 			}
 		}
-		return Finding{"dotfiles", e.Target, Drift, "missing", "", ""}
+		return Finding{"dotfiles", item, Drift, "missing", "", ""}
 	}
 
 	// Block / template-edit: marker scan (comment-prefix independent).
@@ -602,22 +606,22 @@ func checkDotfileEdit(e resolve.DotfileEntry, pr Probes) Finding {
 	}
 	switch {
 	case oi < 0 && ci < 0:
-		return Finding{"dotfiles", e.Target, Drift, "missing", "", ""}
+		return Finding{"dotfiles", item, Drift, "missing", "", ""}
 	case oi >= 0 && ci > oi:
 		// markers OK
 	default:
-		return Finding{"dotfiles", e.Target, Drift, "corrupted markers", "", ""}
+		return Finding{"dotfiles", item, Drift, "corrupted markers", "", ""}
 	}
 	// Template edit: marker presence is enough.
 	if e.Template != "" {
-		return Finding{"dotfiles", e.Target, OK, "", "", ""}
+		return Finding{"dotfiles", item, OK, "", "", ""}
 	}
 	// Inline block: compare content between markers.
 	got := strings.Join(lines[oi+1:ci], "\n")
 	if got == strings.TrimRight(e.Block, "\n") {
-		return Finding{"dotfiles", e.Target, OK, "", "", ""}
+		return Finding{"dotfiles", item, OK, "", "", ""}
 	}
-	return Finding{"dotfiles", e.Target, Drift, "content differs", "", ""}
+	return Finding{"dotfiles", item, Drift, "content differs", "", ""}
 }
 
 // expandHome replaces a leading ~ with homeDir. Local copy of mise's
@@ -639,7 +643,7 @@ func checkMounts(plan *resolve.Plan, pr Probes) []probeTask {
 		tasks = append(tasks, probeTask{
 			section: "mounts",
 			module:  e.Module,
-			item:    e.Spec.Destination,
+			item:    executil.ShortenHomeWith(e.Spec.Destination, pr.HomeDir),
 			run: func(ctx context.Context) Finding {
 				return checkMount(ctx, e, pr)
 			},
@@ -650,7 +654,7 @@ func checkMounts(plan *resolve.Plan, pr Probes) []probeTask {
 
 func checkMount(ctx context.Context, e resolve.MountEntry, pr Probes) Finding {
 	const section = "mounts"
-	item := e.Spec.Destination
+	item := executil.ShortenHomeWith(e.Spec.Destination, pr.HomeDir)
 	unit := generate.EscapePath(e.Spec.Destination) + ".mount"
 
 	if ok, err := pr.StatDir(e.Spec.Destination); err != nil {

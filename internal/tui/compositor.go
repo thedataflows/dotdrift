@@ -19,6 +19,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/service"
 )
@@ -850,7 +851,7 @@ func (m *Compositor) pane(focused bool, w, h int, content string) string {
 }
 
 func (m *Compositor) headerView() string {
-	root := m.root
+	root := executil.ShortenHome(m.root)
 	context := ""
 	if m.host != "" {
 		context = " · host " + m.host + " · user " + m.user

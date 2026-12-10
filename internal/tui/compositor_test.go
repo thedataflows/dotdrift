@@ -49,12 +49,14 @@ func (s *stubModal) update(msg tea.Msg) tea.Cmd {
 }
 
 func TestShell_layoutBase(t *testing.T) {
+	t.Setenv("HOME", "/home/other") // keep /home/cri fixture path deterministic across machines
 	c := newTestCompositor()
 	subs := map[string]string{"/home/cri/profiles/main": "$PROFILE"}
 	requireGolden(t, "compositor-base.golden", c.View().Content, subs)
 }
 
 func TestShell_reflowNarrow(t *testing.T) {
+	t.Setenv("HOME", "/home/other")
 	c := newTestCompositor()
 	c, _ = cstep(c, tea.WindowSizeMsg{Width: 64, Height: 24})
 	subs := map[string]string{"/home/cri/profiles/main": "$PROFILE"}
@@ -68,6 +70,7 @@ func TestShell_reflowVeryNarrow(t *testing.T) {
 }
 
 func TestCompositor_modalOverDimmedBase(t *testing.T) {
+	t.Setenv("HOME", "/home/other")
 	c := newTestCompositor()
 	c.modals = append(c.modals, &stubModal{box: "╭──────────╮\n│ CONFIRM? │\n╰──────────╯"})
 

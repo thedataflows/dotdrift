@@ -201,8 +201,9 @@ func (a *WritesArea) Restore(opts RestoreOpts) error {
 	}
 	restored := 0
 	for _, r := range resolved {
+		disp := executil.ShortenHomeWith(r.target, r.home)
 		if opts.DryRun {
-			fmt.Fprintf(out, "would restore: %s (%s)\n", r.target, r.label)
+			fmt.Fprintf(out, "would restore: %s (%s)\n", disp, r.label)
 			restored++
 			continue
 		}
@@ -219,7 +220,7 @@ func (a *WritesArea) Restore(opts RestoreOpts) error {
 				return fmt.Errorf("restore %s (elevated): %w", r.target, err)
 			}
 		}
-		fmt.Fprintf(out, "restored: %s (%s)\n", r.target, r.label)
+		fmt.Fprintf(out, "restored: %s (%s)\n", disp, r.label)
 		restored++
 	}
 	if restored > 0 {
@@ -232,6 +233,7 @@ func (a *WritesArea) Restore(opts RestoreOpts) error {
 // newest (or pinned) hit, and the report label.
 type resolvedRestore struct {
 	target string
+	home   string
 	label  string
 	hit    RestoreHit
 }
@@ -305,6 +307,7 @@ func (a *WritesArea) resolveRestore(opts RestoreOpts) ([]resolvedRestore, error)
 		}
 		resolved = append(resolved, resolvedRestore{
 			target: target,
+			home:   home,
 			label:  fmt.Sprintf("%s/backups/%s", ModuleRel(p.Root, hit.ModuleDir), hit.Gen),
 			hit:    hit,
 		})

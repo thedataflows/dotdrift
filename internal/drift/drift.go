@@ -885,7 +885,7 @@ func checkDeclaredService(ctx context.Context, e resolve.ServiceEntry, pr Probes
 }
 
 func hasUnitSuffix(unit string) bool {
-	for _, suf := range []string{".service", ".timer", ".socket", ".mount", ".target", ".path", ".slice", ".scope"} {
+	for _, suf := range []string{".service", ".timer", ".socket", ".mount", ".automount", ".target", ".path", ".slice", ".scope"} {
 		if strings.HasSuffix(unit, suf) {
 			return true
 		}

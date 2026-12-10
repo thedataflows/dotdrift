@@ -26,6 +26,7 @@ func confdPlan() *resolve.Plan {
 }
 
 func TestCheckConfD_listsUnmanagedFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // keep temp conf.d outside HOME so absolute paths are deterministic
 	dir := t.TempDir()
 	files := map[string]string{
 		"shell.toml": testMarker + "[tools]\nnode = \"22\"\n", // managed: in the plan
@@ -46,18 +47,46 @@ func TestCheckConfD_listsUnmanagedFiles(t *testing.T) {
 		require.Equal(t, drift.Unmanaged, f.Status)
 	}
 	// ReadDir order is by file name: mine.toml, notes.txt, stale.toml.
-	require.Equal(t, "conf.d/mine.toml", fs[0].Item)
+	require.Equal(t, filepath.Join(dir, "mine.toml"), fs[0].Item)
 	require.Contains(t, fs[0].Detail, "not written by dotdrift")
-	require.Equal(t, "conf.d/notes.txt", fs[1].Item)
-	require.Equal(t, "conf.d/stale.toml", fs[2].Item)
+	require.Equal(t, filepath.Join(dir, "notes.txt"), fs[1].Item)
+	require.Equal(t, filepath.Join(dir, "stale.toml"), fs[2].Item)
 	require.Equal(t, "stale", fs[2].Module, "a stale snippet is attributed to its module name")
 	require.Contains(t, fs[2].Detail, "delete")
+}
+
+// Unmanaged path formatting (issue 0168): files under the current user's
+// home directory shorten to ~/...; sibling paths that only share a string
+// prefix stay absolute.
+func TestCheckConfD_homeRelativeAndBoundaryPaths(t *testing.T) {
+	parent := t.TempDir()
+	home := filepath.Join(parent, "cri")
+	sibling := filepath.Join(parent, "cri2")
+	t.Setenv("HOME", home)
+
+	underHome := filepath.Join(home, ".config", "mise", "conf.d")
+	require.NoError(t, os.MkdirAll(underHome, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(underHome, "agy.toml"), []byte("[tools]\n"), 0o644))
+
+	fs := drift.CheckConfD(confdPlan(), underHome, nil)
+	require.Len(t, fs, 1)
+	require.Equal(t, "~/.config/mise/conf.d/agy.toml", fs[0].Item)
+
+	siblingDir := filepath.Join(sibling, ".config", "mise", "conf.d")
+	require.NoError(t, os.MkdirAll(siblingDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(siblingDir, "agy.toml"), []byte("[tools]\n"), 0o644))
+
+	siblingFs := drift.CheckConfD(confdPlan(), siblingDir, nil)
+	require.Len(t, siblingFs, 1)
+	require.Equal(t, filepath.Join(siblingDir, "agy.toml"), siblingFs[0].Item,
+		"a sibling home directory sharing the same string prefix must stay absolute")
 }
 
 // Filtered status (issue 0167): the caller names the active modules that
 // the plan leaves out. Their snippets stay managed; everything else is
 // still listed.
 func TestCheckConfD_extraManagedKeepsSnippetsManaged(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	dir := t.TempDir()
 	files := map[string]string{
 		"shell.toml": testMarker + "[tools]\nnode = \"22\"\n", // managed: in the plan
@@ -72,8 +101,8 @@ func TestCheckConfD_extraManagedKeepsSnippetsManaged(t *testing.T) {
 	fs := drift.CheckConfD(confdPlan(), dir, []string{"dev"})
 
 	require.Len(t, fs, 2, "dev.toml is managed through extraManaged")
-	require.Equal(t, "conf.d/mine.toml", fs[0].Item)
-	require.Equal(t, "conf.d/stale.toml", fs[1].Item)
+	require.Equal(t, filepath.Join(dir, "mine.toml"), fs[0].Item)
+	require.Equal(t, filepath.Join(dir, "stale.toml"), fs[1].Item)
 }
 
 func TestCheckConfD_missingDirAndNilPlan(t *testing.T) {
@@ -85,11 +114,11 @@ func TestRender_unmanagedFindingsAreNotDrift(t *testing.T) {
 	var buf bytes.Buffer
 	drift.Render(&buf, []drift.Finding{
 		{Section: "tools", Item: "node", Status: drift.OK, Module: "shell"},
-		{Section: "tools", Item: "conf.d/mine.toml", Status: drift.Unmanaged, Detail: "not written by dotdrift"},
+		{Section: "tools", Item: "~/.config/mise/conf.d/mine.toml", Status: drift.Unmanaged, Detail: "not written by dotdrift"},
 	})
 	out := buf.String()
 	require.Contains(t, out, "tools:")
 	require.Contains(t, out, "ok: all 1 checks passed", "unmanaged lines are not checks")
-	require.Contains(t, out, "conf.d/mine.toml - not written by dotdrift (unmanaged)")
+	require.Contains(t, out, "~/.config/mise/conf.d/mine.toml - not written by dotdrift (unmanaged)")
 	require.Contains(t, out, "no drift", "unmanaged findings never count as drift")
 }

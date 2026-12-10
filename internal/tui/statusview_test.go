@@ -151,16 +151,16 @@ func TestStatusView_unmanagedRows(t *testing.T) {
 	read := statusFixtureRead()
 	read.Findings = []drift.Finding{
 		{Section: "tools", Item: "node", Status: drift.OK, Module: "shell"},
-		{Section: "tools", Item: "conf.d/mine.toml", Status: drift.Unmanaged, Detail: "not written by dotdrift"},
+		{Section: "tools", Item: "~/.config/mise/conf.d/mine.toml", Status: drift.Unmanaged, Detail: "not written by dotdrift"},
 	}
 	_, c := statusShell(read)
 	c = loadStatusView(t, c)
-	c, _ = cstep(c, tea.WindowSizeMsg{Width: 140, Height: 30})
+	c, _ = cstep(c, tea.WindowSizeMsg{Width: 160, Height: 30})
 
 	frame := ansiRe.ReplaceAllString(c.View().Content, "")
 	require.Contains(t, frame, "tools:")
 	require.Contains(t, frame, "ok: all 1 checks passed", "unmanaged lines are not checks")
-	require.Contains(t, frame, "conf.d/mine.toml - not written by dotdrift (unmanaged)")
+	require.Contains(t, frame, "~/.config/mise/conf.d/mine.toml - not written by dotdrift (unmanaged)")
 	require.Contains(t, frame, "no drift", "unmanaged findings never count as drift")
 }
 

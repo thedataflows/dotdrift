@@ -155,3 +155,4 @@ use, plus emergent features and chores. Planned work lives in
 | [0165](0165-dotfile-source-validation-and-defaults.md) | Dotfile source validation and defaults layering | done | high |
 | [0166](0166-gitignore-compatible-ignore-files.md) | Support gitignore-compatible .ignore files at any level | done | high |
 | [0167](0167-filtered-status-confd-unmanaged.md) | Filtered status reports active modules' conf.d snippets as unmanaged | done | high |
+| [0168](0168-status-unmanaged-confd-full-path.md) | Status reports full or home-relative paths for unmanaged conf.d files | done | medium |

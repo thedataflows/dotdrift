@@ -10,6 +10,7 @@ import (
 	"github.com/BurntSushi/toml"
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
 
@@ -93,7 +94,7 @@ func TestGenerateConfig(t *testing.T) {
 }
 
 func TestToolsStep_callsInstall(t *testing.T) {
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	plan := &resolve.Plan{Tools: resolve.ToolsStep{Versions: map[string]string{"node": "20"}}}
 	step := &mise.ToolsStep{Runner: fr, Plan: plan, ConfigPath: "/tmp/mise-tools.toml"}
 	require.Equal(t, "tools", step.Name())
@@ -104,7 +105,7 @@ func TestToolsStep_callsInstall(t *testing.T) {
 
 func TestToolsStep_failurePersistsError(t *testing.T) {
 	boom := errors.New("boom")
-	fr := &mise.FakeRunner{Err: boom}
+	fr := &misetest.FakeRunner{Err: boom}
 	plan := &resolve.Plan{Tools: resolve.ToolsStep{Versions: map[string]string{"node": "20"}}}
 	step := &mise.ToolsStep{Runner: fr, Plan: plan, ConfigPath: "/tmp/mise-tools.toml"}
 	err := step.Run(context.Background())
@@ -112,7 +113,7 @@ func TestToolsStep_failurePersistsError(t *testing.T) {
 }
 
 func TestDotfilesStep_callsApply(t *testing.T) {
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	plan := &resolve.Plan{Dotfiles: resolve.DotfilesStep{Entries: []resolve.DotfileEntry{
 		{Target: "~/.bashrc", Source: ".bashrc", Mode: "symlink"},
 	}}}
@@ -130,7 +131,7 @@ func TestDotfilesStep_callsApply(t *testing.T) {
 func TestDotfilesStep_createsParentDirectories(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	plan := &resolve.Plan{Dotfiles: resolve.DotfilesStep{Entries: []resolve.DotfileEntry{
 		{Target: "~/a/b/link.txt", Source: "s", Mode: "symlink"},
 		{Target: "~/a/b/copy.txt", Source: "s", Mode: "copy"},
@@ -150,7 +151,7 @@ func TestDotfilesStep_createsParentDirectories(t *testing.T) {
 
 func TestDotfilesStep_conflictStops(t *testing.T) {
 	boom := errors.New("conflict")
-	fr := &mise.FakeRunner{Err: boom}
+	fr := &misetest.FakeRunner{Err: boom}
 	plan := &resolve.Plan{Dotfiles: resolve.DotfilesStep{Entries: []resolve.DotfileEntry{
 		{Target: "~/.bashrc", Source: ".bashrc", Mode: "symlink"},
 	}}}
@@ -261,7 +262,7 @@ func TestGenerateDotfiles_editBlockMultilineRoundTrip(t *testing.T) {
 // app-written file where a symlink should go) is replaced instead of
 // aborting the run with "refusing to overwrite existing files".
 func TestDotfilesStep_forcePropagates(t *testing.T) {
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	plan := &resolve.Plan{Dotfiles: resolve.DotfilesStep{Entries: []resolve.DotfileEntry{
 		{Target: "~/.bashrc", Source: ".bashrc", Mode: "symlink"},
 	}}}

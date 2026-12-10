@@ -381,7 +381,7 @@ func TestLoadModuleTOML_whenPackages(t *testing.T) {
 	writeModule(t, root, "modules/m", `[when]
 packages = ["ntfs-3g", "paru:jq"]
 `)
-	cfg, err := profile.LoadModuleConfig(filepath.Join(root, "modules", "m"))
+	cfg, err := loadModuleConfig(filepath.Join(root, "modules", "m"))
 	require.NoError(t, err)
 	require.Equal(t, []string{"ntfs-3g", "paru:jq"}, cfg.When.Packages)
 }
@@ -391,7 +391,7 @@ func TestLoadModuleTOML_whenTools(t *testing.T) {
 	writeModule(t, root, "modules/m", `[when]
 tools = ["node", "python"]
 `)
-	cfg, err := profile.LoadModuleConfig(filepath.Join(root, "modules", "m"))
+	cfg, err := loadModuleConfig(filepath.Join(root, "modules", "m"))
 	require.NoError(t, err)
 	require.Equal(t, []string{"node", "python"}, cfg.When.Tools)
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/generate"
 	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 	"github.com/thedataflows/dotdrift/internal/profile"
 )
 
@@ -22,13 +23,13 @@ import (
 
 // onboardFixture builds a writable profile root, one live file to adopt,
 // and a writes area over faked seams (detect + mise runner).
-func onboardFixture(t *testing.T) (root, live string, area *WritesArea, fake *mise.FakeRunner) {
+func onboardFixture(t *testing.T) (root, live string, area *WritesArea, fake *misetest.FakeRunner) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	root = t.TempDir()
 	live = filepath.Join(t.TempDir(), "live.conf")
 	require.NoError(t, os.WriteFile(live, []byte("x=1\n"), 0o644))
-	fake = &mise.FakeRunner{}
+	fake = &misetest.FakeRunner{}
 	area = NewWritesArea(WritesDeps{
 		Detect: func() (*facts.Facts, error) {
 			return &facts.Facts{Hostname: "testhost", Username: "cri"}, nil

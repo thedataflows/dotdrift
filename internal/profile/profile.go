@@ -321,32 +321,8 @@ func firstLine(s string) string {
 	return s
 }
 
-// LoadModuleConfig reads a module.toml from the given directory.
-// It returns the parsed config and the resolved module path, or nil if no module.toml exists.
-func LoadModuleConfig(dir string) (*ModuleConfig, error) {
-	modToml := filepath.Join(dir, "module.toml")
-	if _, err := os.Stat(modToml); err != nil {
-		if os.IsNotExist(err) {
-			return nil, nil
-		}
-		return nil, err
-	}
-	var cfg ModuleConfig
-	if err := DecodeModuleTOMLFile(modToml, &cfg); err != nil {
-		return nil, err
-	}
-	id := cfg.ID
-	if id == "" {
-		id = filepath.Base(dir)
-	}
-	if err := validateWhen(id, cfg.When); err != nil {
-		return nil, err
-	}
-	return &cfg, nil
-}
-
 // ValidateWhen applies the load-time when-grammar validation to a config
-// value that did not come through LoadModuleConfig — the editor's live
+// value that did not come through Load — the editor's live
 // validation and the save pipeline reuse the exact grammar check (0065-D9).
 func ValidateWhen(id string, w When) error {
 	return validateWhen(id, w)

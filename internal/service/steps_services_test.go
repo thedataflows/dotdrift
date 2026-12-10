@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
@@ -17,7 +17,7 @@ import (
 func TestServicesStep_failureNamesServices(t *testing.T) {
 	enabled := true
 	step := &servicesStep{
-		runner: &mise.FakeRunner{Err: errors.New("mise bootstrap services: exit status 1")},
+		runner: &misetest.FakeRunner{Err: errors.New("mise bootstrap services: exit status 1")},
 		entries: []resolve.ServiceEntry{
 			{Name: "limine-snapper-sync", Module: "boot", Scope: profile.ScopeSystem, Spec: profile.ServiceSpec{State: "running", Enabled: &enabled}},
 			{Name: "dsh", Module: "dsh", Scope: profile.ScopeUser, Spec: profile.ServiceSpec{Command: "/bin/dsh", State: "running", Enabled: &enabled}},

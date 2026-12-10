@@ -7,6 +7,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 )
 
 // --- Bootstrap runner ---
@@ -34,8 +35,10 @@ func TestExecMise_bootstrapInvokesMise(t *testing.T) {
 	require.Contains(t, gotArgs, "--yes")
 }
 
+var _ mise.Runner = (*misetest.FakeRunner)(nil)
+
 func TestFakeRunner_bootstrap(t *testing.T) {
-	f := &mise.FakeRunner{}
+	f := &misetest.FakeRunner{}
 	require.NoError(t, f.Bootstrap(context.Background(), "/x.toml", true))
 	require.True(t, f.BootstrapCalled)
 }

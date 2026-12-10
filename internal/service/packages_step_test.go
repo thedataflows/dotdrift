@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
 
@@ -20,7 +20,7 @@ func TestPackagesStep_bootstrapFailure_namesDeclaringModules(t *testing.T) {
 		PresentModules: map[string][]string{"ripgrep": {"shell"}, "bat": {"editor", "shell"}},
 	}}
 	step := &packagesStep{
-		runner:     &mise.FakeRunner{Err: errors.New("exit status 1")},
+		runner:     &misetest.FakeRunner{Err: errors.New("exit status 1")},
 		plan:       plan,
 		backendStr: "paru",
 		configPath: filepath.Join(t.TempDir(), "mise.toml"),

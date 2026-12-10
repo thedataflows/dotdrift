@@ -8,6 +8,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 	"github.com/thedataflows/dotdrift/internal/resolve"
 )
 
@@ -101,7 +102,7 @@ func TestDotfilesStep_chainedPairWritesDepends(t *testing.T) {
 		{Target: filepath.Join(dir, "home", ".bashrc"), Source: profileTarget, Mode: "symlink"},
 		{Target: profileTarget, Source: "src/profile", Mode: "copy"},
 	}}}
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	step := &mise.DotfilesStep{Runner: fr, Plan: plan, ConfigPath: cfgPath, Yes: true}
 	require.NoError(t, step.Run(context.Background()))
 

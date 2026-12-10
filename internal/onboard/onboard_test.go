@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 	"github.com/thedataflows/dotdrift/internal/onboard"
 )
 
@@ -39,7 +39,7 @@ func TestPathMap_homeAndSystem(t *testing.T) {
 	sys := filepath.Join(t.TempDir(), "pacman.conf")
 	require.NoError(t, writeFile(sys, "pacman"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -73,7 +73,7 @@ func TestOnboard_relativePathIsHomeRelative(t *testing.T) {
 
 	require.NoError(t, writeFile(filepath.Join(home, ".bashrc"), "bashrc"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
 		Paths:       []string{".bashrc"},
@@ -99,7 +99,7 @@ func TestOnboard_emptyAppErrors(t *testing.T) {
 	src := filepath.Join(home, ".config", "nvim", "init.lua")
 	require.NoError(t, writeFile(src, "init"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -118,7 +118,7 @@ func TestOnboard_copiesTree(t *testing.T) {
 	src := filepath.Join(home, ".config", "app", "config.toml")
 	require.NoError(t, writeFile(src, "config"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -139,7 +139,7 @@ func TestOnboard_writesToml(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "bashrc"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -178,7 +178,7 @@ func TestOnboard_packageDescriptionComments(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "x"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
 		Paths:       []string{src},
@@ -234,7 +234,7 @@ func TestOnboard_noEnableFlagNeeded(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "bashrc"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -281,7 +281,7 @@ func TestOnboard_defaultModeSymlink(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "bashrc"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -309,7 +309,7 @@ func TestOnboard_dotfilesApplyForced(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "bashrc"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -332,7 +332,7 @@ func TestOnboard_updatesExistingFile(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "v1"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{src}, Module: "bash", Home: home,
 	}))
@@ -358,7 +358,7 @@ func TestOnboard_updatesExistingDir(t *testing.T) {
 	require.NoError(t, writeFile(filepath.Join(dir, "old.conf"), "old"))
 	require.NoError(t, writeFile(filepath.Join(dir, "keep.conf"), "v1"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{dir}, Module: "app", Home: home,
 	}))
@@ -388,7 +388,7 @@ func TestOnboard_mergeKeepsExistingEntries(t *testing.T) {
 	require.NoError(t, writeFile(filepath.Join(home, ".bashrc"), "a"))
 	require.NoError(t, writeFile(filepath.Join(home, ".vimrc"), "b"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{"~/.bashrc"},
 		Packages: []onboard.PackageEntry{{Name: "bash"}}, Module: "mix", Home: home,
@@ -417,7 +417,7 @@ func TestOnboard_mergePreservesOtherSections(t *testing.T) {
 	require.NoError(t, writeFile(filepath.Join(modDir, "module.toml"),
 		`scope = "system"`+"\n\n[hooks]\npre = [\"echo hi\"]\n"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{"~/.bashrc"}, Module: "mix", Home: home,
 	}))
@@ -448,7 +448,7 @@ func TestOnboard_reonboardPreservesEditEntries(t *testing.T) {
 "~/.gitconfig/id" = { source = "git.tmpl", template = "tera" }
 `))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profileRoot, Paths: []string{"~/.bashrc"}, Module: "mix", Home: home,
 	}))
@@ -474,7 +474,7 @@ func TestOnboard_mergePreservesPackageDescriptions(t *testing.T) {
 	require.NoError(t, writeFile(filepath.Join(home, ".bashrc"), "a"))
 	require.NoError(t, writeFile(filepath.Join(home, ".vimrc"), "b"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{"~/.bashrc"},
 		Packages: []onboard.PackageEntry{{Name: "bat", Description: "Cat clone"}}, Module: "mix", Home: home,
@@ -496,7 +496,7 @@ func TestOnboard_dryRun_noSideEffects(t *testing.T) {
 	src := filepath.Join(home, ".bashrc")
 	require.NoError(t, writeFile(src, "bashrc"))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -633,7 +633,7 @@ func TestOnboard_preservesDirTreeModes(t *testing.T) {
 	require.NoError(t, os.Chmod(filepath.Join(dir, "sub"), 0o700))
 	require.NoError(t, os.Chmod(filepath.Join(dir, "sub", "normal"), 0o640))
 
-	fr := &mise.FakeRunner{}
+	fr := &misetest.FakeRunner{}
 	o := &onboard.Onboard{Mise: fr}
 	err := o.Run(onboard.Options{
 		ProfileRoot: profile,
@@ -778,7 +778,7 @@ func TestOnboard_adoptsOrphans(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{live}, Module: "app", Home: home,
 	}))
@@ -824,7 +824,7 @@ func TestOnboard_adoptionSkipsReferencedSubtrees(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{live}, Module: "app", Home: home,
 	}))
@@ -857,7 +857,7 @@ func TestOnboard_adoptionSkipsBackupsDir(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{live}, Module: "app", Home: home,
 	}))
@@ -891,7 +891,7 @@ func TestOnboard_reOnboardChangedSourceAdoptsOld(t *testing.T) {
 		"home/custom": "old source",
 	})
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &bytes.Buffer{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &bytes.Buffer{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{liveDir}, Module: "app", Home: home,
 	}))
@@ -922,7 +922,7 @@ func TestOnboard_adoptionSkipsClaimedTargets(t *testing.T) {
 		"home/.config/dup": "orphan deriving an already-claimed target",
 	})
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &bytes.Buffer{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &bytes.Buffer{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{live}, Module: "app", Home: home,
 	}))
@@ -955,7 +955,7 @@ func TestOnboard_adoptionSelfCopyGuard(t *testing.T) {
 	require.NoError(t, os.MkdirAll(filepath.Join(home, ".config", "app"), 0o755))
 	require.NoError(t, writeFile(live, "keep"))
 
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &bytes.Buffer{}}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &bytes.Buffer{}}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{live}, Module: "app", Home: home,
 	}))
@@ -980,7 +980,7 @@ func TestOnboard_dryRunListsAdoptions(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{live}, Module: "app", Home: home, DryRun: true,
 	}))
@@ -1025,7 +1025,7 @@ func TestOnboard_profileInternalPathRejected(t *testing.T) {
 
 	reject := func(path string, wantLayer string) {
 		t.Helper()
-		o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &bytes.Buffer{}}
+		o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &bytes.Buffer{}}
 		err := o.Run(onboard.Options{
 			ProfileRoot: profile, Paths: []string{path},
 			Module: "ignored-value", Home: home, Hostname: "cri-pc", Username: "cri",
@@ -1066,7 +1066,7 @@ func TestOnboard_adoptionNeverClaimsSharedRoots(t *testing.T) {
 	})
 
 	var out bytes.Buffer
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: profile, Paths: []string{sys}, Module: "app", Home: home,
 	}))
@@ -1097,7 +1097,7 @@ func TestOnboard_userAndHostOverlays(t *testing.T) {
 	t.Run("user only", func(t *testing.T) {
 		home, profile := newRun()
 		var out bytes.Buffer
-		o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+		o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 		require.NoError(t, o.Run(onboard.Options{
 			ProfileRoot: profile, Paths: []string{filepath.Join(home, ".config", "app", "c.toml")},
 			Module: "app", Home: home, User: true, Username: "cri",
@@ -1115,7 +1115,7 @@ func TestOnboard_userAndHostOverlays(t *testing.T) {
 	t.Run("host and user together", func(t *testing.T) {
 		home, profile := newRun()
 		var out bytes.Buffer
-		o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+		o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 		require.NoError(t, o.Run(onboard.Options{
 			ProfileRoot: profile, Paths: []string{filepath.Join(home, ".config", "app", "c.toml")},
 			Module: "app", Home: home, Host: true, User: true, Hostname: "cri-pc", Username: "cri",
@@ -1136,7 +1136,7 @@ func TestOnboard_userAndHostOverlays(t *testing.T) {
 
 	t.Run("user without a username errors", func(t *testing.T) {
 		home, profile := newRun()
-		o := &onboard.Onboard{Mise: &mise.FakeRunner{}}
+		o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
 		err := o.Run(onboard.Options{
 			ProfileRoot: profile, Paths: []string{filepath.Join(home, ".config", "app", "c.toml")},
 			Module: "app", Home: home, User: true,
@@ -1158,7 +1158,7 @@ func TestOnboard_orphanAdoptionSkipsIgnoredFiles(t *testing.T) {
 	require.NoError(t, writeFile(filepath.Join(modDir, "home", ".config", "app", "local.bak"), "bak"))
 
 	var out bytes.Buffer
-	o := &onboard.Onboard{Mise: &mise.FakeRunner{}, Out: &out}
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}, Out: &out}
 	require.NoError(t, o.Run(onboard.Options{
 		ProfileRoot: prof,
 		Paths:       []string{filepath.Join(home, ".config", "app", "live.conf")},

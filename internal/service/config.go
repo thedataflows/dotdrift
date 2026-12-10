@@ -93,9 +93,6 @@ func NewConfigArea(root string, deps ConfigDeps) *ConfigArea {
 	return &ConfigArea{root: root, deps: deps.withDefaults()}
 }
 
-// Root is the profile root the area was built over.
-func (a *ConfigArea) Root() string { return a.root }
-
 // ModuleLayerRead is one layer's module.toml as the editor draft baselines
 // it: the raw text (untouched bytes for the splice), its sha256, and the
 // strict-decoded config. Exists is false for a not-yet-written file (the

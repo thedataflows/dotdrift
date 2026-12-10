@@ -2,6 +2,8 @@
 
 ## 2026-12-10
 
+* **Chore (cleanup, issue [0172](issues/0172-remove-unused-code-and-move-fake-runner.md))**: Deleted unused production helpers (`theme.Meta`/`Mark`, `ReadsArea.ModuleConfigAt`, `profile.LoadModuleConfig`, `ConfigArea.Root`, `generate.Registry.Recommend` / `evalRecommended` / `ErrNoRecommendation` / `RecommendedIf` / `generate.KernelRelease`), moved `mise.FakeRunner` out of production `internal/mise` into `internal/misetest`, and removed the untracked `tmp/` scratch directory (`deadcode .` is now clean).
+
 * **Chore (packages, issue [0171](issues/0171-remove-dead-packages-present.md))**: Removed dead `Backend.Present` implementations (`Paru`, `Apt`, `Dnf`, `noop`) and test-only scaffolding; package installs have been delegated to `mise bootstrap packages` since issue 0002.
 
 * **Fix (packages, issue [0170](issues/0170-pacman-exact-package-name-check.md))**: `Paru.IsInstalled` now checks that the first field of `pacman -Q <name>` stdout equals the queried package name instead of trusting exit code 0 alone, so an `absent` package satisfied only via `Provides` (such as `ntfsprogs-plus` providing `ntfs-3g`) reports `ok` instead of `still installed`. For `present` packages satisfied only via `Provides`, `Paru.ProvidedBy` + new non-drift `drift.Warn` status report `<module>: <pkg> - provided by <actual> (warn)` in CLI and TUI instead of `missing`, while `paru.PackageStatus` keeps treating `Provides` hits as satisfied so `apply` does not conflict with the installed provider.

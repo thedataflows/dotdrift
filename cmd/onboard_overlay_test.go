@@ -8,7 +8,7 @@ import (
 	"github.com/alecthomas/kong"
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/facts"
-	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 )
 
 // --host/--user are bool-like flags with an optional =value: no value
@@ -96,7 +96,7 @@ func TestOnboard_overlayFlagsChooseLayers(t *testing.T) {
 		require.NoError(t, os.WriteFile(live, []byte("x\n"), 0o644))
 		cmd := &OnboardCmd{
 			Paths: []string{live}, Profile: prof, Module: "app",
-			Host: host, User: user, Mise: &mise.FakeRunner{},
+			Host: host, User: user, Mise: &misetest.FakeRunner{},
 		}
 		require.NoError(t, cmd.Run())
 		return prof

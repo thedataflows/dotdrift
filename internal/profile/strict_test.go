@@ -209,7 +209,7 @@ func TestLoadModuleConfigStrict_unknownKey(t *testing.T) {
 	writeModule(t, root, "modules/m", `id = "m"
 bogus = 1
 `)
-	_, err := profile.LoadModuleConfig(filepath.Join(root, "modules", "m"))
+	_, err := loadModuleConfig(filepath.Join(root, "modules", "m"))
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "module.toml:2")
 	require.Contains(t, err.Error(), `unknown key "bogus"`)

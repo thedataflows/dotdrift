@@ -1,9 +1,5 @@
 package generate
 
-import (
-	"github.com/thedataflows/dotdrift/internal/facts"
-)
-
 // Registry conventions shared by the generate package.
 //
 // Filesystem mount-option presets live in the embedded registry.toml
@@ -22,8 +18,3 @@ const (
 	// KindNetwork is a remote export filesystem (e.g. nfs, cifs).
 	KindNetwork = "network"
 )
-
-// KernelRelease returns the running kernel release (`uname -r`). It aliases
-// facts.KernelRelease (the one implementation); kept as a package-level var
-// so existing tests can stub the lookup.
-var KernelRelease = facts.KernelRelease

@@ -225,11 +225,5 @@ func (t theme) detailLine(s string, w int) string {
 	return t.fillLine(t.detailHeader, t.fillBg, s, w)
 }
 
-// Meta renders dim, parenthetical chrome text.
-func (t theme) Meta(s string) string { return t.meta.Render(s) }
-
 // Error renders an error line.
 func (t theme) Error(s string) string { return t.errorMark.Render(s) }
-
-// Mark renders dirty/selection markers.
-func (t theme) Mark(s string) string { return t.dirtyMark.Render(s) }

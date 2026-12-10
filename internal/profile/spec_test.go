@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"github.com/thedataflows/dotdrift/internal/profile"
 )
 
 // The [mounts] and [smb] sections of module.toml parse into the new spec
@@ -36,7 +35,7 @@ public = false
 `
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "module.toml"), []byte(moduleTOML), 0o644))
 
-	cfg, err := profile.LoadModuleConfig(dir)
+	cfg, err := loadModuleConfig(dir)
 	require.NoError(t, err)
 	require.NotNil(t, cfg)
 
@@ -69,7 +68,7 @@ func TestProfile_smbAvahiUnsetIsNil(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "module.toml"), []byte("[smb]\ngroup = \"WG\"\n"), 0o644))
 
-	cfg, err := profile.LoadModuleConfig(dir)
+	cfg, err := loadModuleConfig(dir)
 	require.NoError(t, err)
 	require.Equal(t, "WG", cfg.Smb.Group)
 	require.Nil(t, cfg.Smb.Avahi, "unset avahi must decode to nil, not a defaulted bool")
@@ -80,7 +79,7 @@ func TestProfile_noMountsNoSmb_emptySections(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "module.toml"), []byte("[packages]\npresent = [\"vim\"]\n"), 0o644))
 
-	cfg, err := profile.LoadModuleConfig(dir)
+	cfg, err := loadModuleConfig(dir)
 	require.NoError(t, err)
 	require.Empty(t, cfg.Mounts)
 	require.Empty(t, cfg.Smb.Group)

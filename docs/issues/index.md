@@ -159,3 +159,4 @@ use, plus emergent features and chores. Planned work lives in
 | [0169](0169-shorten-home-paths-everywhere.md) | Display ~ instead of full home path across CLI and TUI | done | medium |
 | [0170](0170-pacman-exact-package-name-check.md) | Match exact package names instead of Provides in pacman queries | done | medium |
 | [0171](0171-remove-dead-packages-present.md) | Remove dead Backend.Present package install methods | done | low |
+| [0172](0172-remove-unused-code-and-move-fake-runner.md) | Remove unused production helpers and move FakeRunner to misetest | done | low |

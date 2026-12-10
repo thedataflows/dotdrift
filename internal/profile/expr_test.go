@@ -214,7 +214,7 @@ func TestLoadModuleTOML_whenNestedTree(t *testing.T) {
 kernel = ">= 7"
 not = { or = [{ packages = ["p"] }, { and = [{ tools = ["t"] }] }] }
 `)
-	cfg, err := profile.LoadModuleConfig(root + "/modules/m")
+	cfg, err := loadModuleConfig(root + "/modules/m")
 	require.NoError(t, err)
 	require.Equal(t, ">= 7", cfg.When.Kernel)
 	require.NotNil(t, cfg.When.Not)

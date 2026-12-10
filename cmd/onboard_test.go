@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/mise"
+	"github.com/thedataflows/dotdrift/internal/misetest"
 )
 
 // The onboard command maps its flags onto onboard.Options: detect supplies
@@ -27,7 +28,7 @@ func TestOnboard_mapsCommandFieldsToOptions(t *testing.T) {
 	detectFacts = func() (*facts.Facts, error) { return &facts.Facts{Hostname: "testhost"}, nil }
 	t.Cleanup(func() { detectFacts = orig })
 
-	fake := &mise.FakeRunner{}
+	fake := &misetest.FakeRunner{}
 	cmd := &OnboardCmd{
 		Paths:    []string{live},
 		Profile:  profDir,
@@ -76,7 +77,7 @@ func TestOnboard_updatesByDefault(t *testing.T) {
 			Paths:   []string{live},
 			Profile: profDir,
 			Module:  "myapp",
-			Mise:    &mise.FakeRunner{},
+			Mise:    &misetest.FakeRunner{},
 		}
 		return cmd.Run()
 	}
@@ -96,7 +97,7 @@ func TestOnboard_detectErrorPropagates(t *testing.T) {
 	detectFacts = func() (*facts.Facts, error) { return nil, errors.New("no facts") }
 	t.Cleanup(func() { detectFacts = orig })
 
-	cmd := &OnboardCmd{Paths: []string{"/x"}, Profile: t.TempDir(), Mise: &mise.FakeRunner{}}
+	cmd := &OnboardCmd{Paths: []string{"/x"}, Profile: t.TempDir(), Mise: &misetest.FakeRunner{}}
 	err := cmd.Run()
 	require.ErrorContains(t, err, "detect")
 }
@@ -187,7 +188,7 @@ func TestOnboard_modeFlowsToModuleTOML(t *testing.T) {
 				Profile: profDir,
 				Module:  "myapp",
 				Mode:    mode,
-				Mise:    &mise.FakeRunner{},
+				Mise:    &misetest.FakeRunner{},
 			}
 			require.NoError(t, cmd.Run())
 
@@ -217,7 +218,7 @@ func TestOnboard_packagesDescriptionEndToEnd(t *testing.T) {
 		Module:  "myapp",
 		// kong would split 'bat,fd="Find files"' into these two tokens.
 		Packages: []string{"bat", `fd="Find files"`},
-		Mise:     &mise.FakeRunner{},
+		Mise:     &misetest.FakeRunner{},
 	}
 	require.NoError(t, cmd.Run())
 

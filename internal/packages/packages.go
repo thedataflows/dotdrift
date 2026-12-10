@@ -16,8 +16,6 @@ import (
 
 // Backend performs package operations.
 type Backend interface {
-	// Present installs the given packages if not already present.
-	Present(ctx context.Context, pkgs []string) error
 	// Absent removes the given packages.
 	Absent(ctx context.Context, pkgs []string) error
 	// IsInstalled reports whether a package is already installed.
@@ -124,20 +122,6 @@ type Paru struct {
 // NewParu returns a Paru backend using the real command runner.
 func NewParu() *Paru {
 	return &Paru{Runner: ExecRunner{}}
-}
-
-// Present installs packages idempotently.
-func (p *Paru) Present(ctx context.Context, pkgs []string) error {
-	pkgs = uniqueSorted(pacmanNames(pkgs))
-	if len(pkgs) == 0 {
-		return nil
-	}
-	args := append([]string{"-S", "--needed", "--noconfirm"}, pkgs...)
-	_, err := runMutating(ctx, p.Runner, "paru", args...)
-	if err != nil {
-		return fmt.Errorf("paru install %v: %w", pkgs, err)
-	}
-	return nil
 }
 
 // Absent removes packages.
@@ -278,7 +262,6 @@ func (n *noop) err() error {
 	return fmt.Errorf("no supported package backend for distro %q", n.backend)
 }
 
-func (n *noop) Present(context.Context, []string) error { return n.err() }
 func (n *noop) Absent(context.Context, []string) error  { return n.err() }
 func (n *noop) IsInstalled(context.Context, string) (bool, error) {
 	return false, n.err()

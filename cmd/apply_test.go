@@ -20,19 +20,12 @@ import (
 	"github.com/thedataflows/dotdrift/internal/state"
 )
 
-// recordingBackend is a packages.Backend fake that records calls and can be
-// made to fail the install.
+// recordingBackend is a packages.Backend fake that records removal calls.
 type recordingBackend struct {
-	events     *[]string
-	presentErr error
+	events *[]string
 }
 
 var _ packages.Backend = (*recordingBackend)(nil)
-
-func (b *recordingBackend) Present(_ context.Context, pkgs []string) error {
-	*b.events = append(*b.events, "packages:present "+strings.Join(pkgs, ","))
-	return b.presentErr
-}
 
 func (b *recordingBackend) Absent(_ context.Context, pkgs []string) error {
 	*b.events = append(*b.events, "packages:absent "+strings.Join(pkgs, ","))

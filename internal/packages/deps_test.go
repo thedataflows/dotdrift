@@ -119,7 +119,6 @@ func newTreeBackend(deps map[string][]string) *treeBackend {
 	return &treeBackend{deps: deps, calls: map[string]int{}}
 }
 
-func (b *treeBackend) Present(context.Context, []string) error      { return nil }
 func (b *treeBackend) Absent(context.Context, []string) error       { return nil }
 func (b *treeBackend) IsInstalled(context.Context, string) (bool, error) { return false, nil }
 func (b *treeBackend) Installed(context.Context) ([]string, error)  { return nil, nil }

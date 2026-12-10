@@ -44,22 +44,6 @@ func (f *fakeRunner) Run(ctx context.Context, name string, args ...string) (stri
 	return f.out, f.err
 }
 
-func TestParu_presentCommandLine(t *testing.T) {
-	f := &fakeRunner{}
-	b := &packages.Paru{Runner: f}
-	require.NoError(t, b.Present(context.Background(), []string{"neovim", "ripgrep", "neovim"}))
-	require.Len(t, f.calls, 1)
-	require.Equal(t, "paru", f.calls[0].name)
-	require.Equal(t, []string{"-S", "--needed", "--noconfirm", "neovim", "ripgrep"}, f.calls[0].args)
-}
-
-func TestParu_presentNoPackages(t *testing.T) {
-	f := &fakeRunner{}
-	b := &packages.Paru{Runner: f}
-	require.NoError(t, b.Present(context.Background(), nil))
-	require.Empty(t, f.calls)
-}
-
 func TestParu_absent(t *testing.T) {
 	f := &fakeRunner{}
 	b := &packages.Paru{Runner: f}
@@ -81,7 +65,7 @@ func TestParu_propagatesContext(t *testing.T) {
 	b := &packages.Paru{Runner: f}
 	type ctxKey struct{}
 	ctx := context.WithValue(context.Background(), ctxKey{}, "v")
-	require.NoError(t, b.Present(ctx, []string{"neovim"}))
+	require.NoError(t, b.Absent(ctx, []string{"neovim"}))
 	require.Equal(t, "v", f.ctx.Value(ctxKey{}), "backend must pass ctx through to the runner")
 }
 
@@ -199,13 +183,6 @@ func TestParu_absentStripsAurPrefix(t *testing.T) {
 	require.Equal(t, []string{"-R", "--noconfirm", "bar", "foo"}, f.calls[0].args)
 }
 
-func TestParu_presentStripsAurPrefix(t *testing.T) {
-	f := &fakeRunner{}
-	b := &packages.Paru{Runner: f}
-	require.NoError(t, b.Present(context.Background(), []string{"aur/foo", "bar"}))
-	require.Equal(t, []string{"-S", "--needed", "--noconfirm", "bar", "foo"}, f.calls[0].args)
-}
-
 func TestFor_paruFamily(t *testing.T) {
 	for _, name := range []string{"paru", "arch", "cachyos", "manjaro"} {
 		b := packages.For(name)
@@ -213,10 +190,10 @@ func TestFor_paruFamily(t *testing.T) {
 	}
 }
 
-func TestParu_presentError(t *testing.T) {
+func TestParu_absentError(t *testing.T) {
 	f := &fakeRunner{err: errors.New("cancelled")}
 	b := &packages.Paru{Runner: f}
-	err := b.Present(context.Background(), []string{"x"})
+	err := b.Absent(context.Background(), []string{"x"})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "cancelled")
 }

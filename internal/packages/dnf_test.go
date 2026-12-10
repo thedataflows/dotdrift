@@ -9,21 +9,6 @@ import (
 	"github.com/thedataflows/dotdrift/internal/packages"
 )
 
-func TestDnf_Present(t *testing.T) {
-	r := &recordingRunner{}
-	dnf := &packages.Dnf{Runner: r}
-	require.NoError(t, dnf.Present(context.Background(), []string{"neovim", "ripgrep"}))
-	require.Equal(t, "dnf", r.name)
-	require.Equal(t, []string{"install", "-y", "neovim", "ripgrep"}, r.args)
-}
-
-func TestDnf_Present_empty(t *testing.T) {
-	r := &recordingRunner{}
-	dnf := &packages.Dnf{Runner: r}
-	require.NoError(t, dnf.Present(context.Background(), nil))
-	require.Empty(t, r.name)
-}
-
 func TestDnf_Absent(t *testing.T) {
 	r := &recordingRunner{}
 	dnf := &packages.Dnf{Runner: r}

@@ -85,25 +85,21 @@ func TestExecRunner_Run_neverEchoesEvenWhenVerbose(t *testing.T) {
 	require.Empty(t, errW.String())
 }
 
-// Present/Absent route through the streaming surface when the runner offers
-// one, so a verbose ExecRunner can stream package-manager output live.
-func TestBackend_presentAbsentUseStreamingPath(t *testing.T) {
+// Absent routes through the streaming surface when the runner offers one,
+// so a verbose ExecRunner can stream package-manager removal output live.
+func TestBackend_absentUsesStreamingPath(t *testing.T) {
 	cases := []struct {
 		name       string
 		newBackend func(r *streamFake) packages.Backend
 		wantStream []recordedCall
 	}{
 		{"Paru", func(r *streamFake) packages.Backend { return &packages.Paru{Runner: r} }, []recordedCall{
-			{Name: "paru", Args: []string{"-S", "--needed", "--noconfirm", "ripgrep"}},
 			{Name: "paru", Args: []string{"-R", "--noconfirm", "nano"}},
 		}},
 		{"Apt", func(r *streamFake) packages.Backend { return &packages.Apt{Runner: r} }, []recordedCall{
-			{Name: "apt-get", Args: []string{"update"}},
-			{Name: "apt-get", Args: []string{"install", "-y", "ripgrep"}},
 			{Name: "apt-get", Args: []string{"remove", "-y", "nano"}},
 		}},
 		{"Dnf", func(r *streamFake) packages.Backend { return &packages.Dnf{Runner: r} }, []recordedCall{
-			{Name: "dnf", Args: []string{"install", "-y", "ripgrep"}},
 			{Name: "dnf", Args: []string{"remove", "-y", "nano"}},
 		}},
 	}
@@ -112,11 +108,10 @@ func TestBackend_presentAbsentUseStreamingPath(t *testing.T) {
 			r := &streamFake{}
 			b := tc.newBackend(r)
 
-			require.NoError(t, b.Present(context.Background(), []string{"ripgrep"}))
 			require.NoError(t, b.Absent(context.Background(), []string{"nano"}))
 
-			require.Equal(t, tc.wantStream, r.streamCalls, "install/remove must use the streaming path")
-			require.Empty(t, r.runCalls, "install/remove must not use the captured probe path")
+			require.Equal(t, tc.wantStream, r.streamCalls, "remove must use the streaming path")
+			require.Empty(t, r.runCalls, "remove must not use the captured probe path")
 		})
 	}
 }

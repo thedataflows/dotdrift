@@ -24,7 +24,6 @@ type allInstalledBackend struct{}
 
 var _ packages.Backend = allInstalledBackend{}
 
-func (allInstalledBackend) Present(context.Context, []string) error              { return nil }
 func (allInstalledBackend) Absent(context.Context, []string) error               { return nil }
 func (allInstalledBackend) IsInstalled(context.Context, string) (bool, error)    { return true, nil }
 func (allInstalledBackend) Installed(context.Context) ([]string, error)          { return nil, nil }

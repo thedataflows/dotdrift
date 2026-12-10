@@ -21,16 +21,10 @@ import (
 // recordingBackend is a packages.Backend fake that records calls (same
 // shape as the cmd-level fake: the session drives the same backends).
 type recordingBackend struct {
-	events     *[]string
-	presentErr error
+	events *[]string
 }
 
 var _ packages.Backend = (*recordingBackend)(nil)
-
-func (b *recordingBackend) Present(_ context.Context, pkgs []string) error {
-	*b.events = append(*b.events, "packages:present "+strings.Join(pkgs, ","))
-	return b.presentErr
-}
 
 func (b *recordingBackend) Absent(_ context.Context, pkgs []string) error {
 	*b.events = append(*b.events, "packages:absent "+strings.Join(pkgs, ","))

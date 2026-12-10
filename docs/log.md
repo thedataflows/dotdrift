@@ -2,6 +2,8 @@
 
 ## 2026-12-10
 
+* **Chore (packages, issue [0171](issues/0171-remove-dead-packages-present.md))**: Removed dead `Backend.Present` implementations (`Paru`, `Apt`, `Dnf`, `noop`) and test-only scaffolding; package installs have been delegated to `mise bootstrap packages` since issue 0002.
+
 * **Fix (packages, issue [0170](issues/0170-pacman-exact-package-name-check.md))**: `Paru.IsInstalled` now checks that the first field of `pacman -Q <name>` stdout equals the queried package name instead of trusting exit code 0 alone, so an `absent` package satisfied only via `Provides` (such as `ntfsprogs-plus` providing `ntfs-3g`) reports `ok` instead of `still installed`. For `present` packages satisfied only via `Provides`, `Paru.ProvidedBy` + new non-drift `drift.Warn` status report `<module>: <pkg> - provided by <actual> (warn)` in CLI and TUI instead of `missing`, while `paru.PackageStatus` keeps treating `Provides` hits as satisfied so `apply` does not conflict with the installed provider.
 
 * **Feat (ux, issue [0169](issues/0169-shorten-home-paths-everywhere.md))**: Replaced the current user's home directory prefix with `~` across all human-facing CLI and TUI path output (`status` header/findings/verbose progress, `plan`, `--diff` headers, `restore`, `generate`, `init`, overwrite confirmations, and TUI header, Profile, Status, Plan, Restore dialog, and file picker). Shared `executil.ShortenHome` / `executil.ShortenHomeWith` owns the path-segment-safe shortening (also replacing `confd.go`'s local helper), while machine-consumed paths (`mise.toml`, `plan --json`, external diff argv, subprocess calls) stay absolute.

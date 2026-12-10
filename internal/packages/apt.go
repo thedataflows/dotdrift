@@ -17,25 +17,6 @@ func NewApt() *Apt {
 	return &Apt{Runner: ExecRunner{}}
 }
 
-// Present installs packages idempotently. Unlike dnf (which refreshes
-// repository metadata as part of install), apt needs an explicit index
-// refresh first: on a fresh machine/container the index is empty or stale
-// and `apt-get install` fails with "Unable to locate package".
-func (a *Apt) Present(ctx context.Context, pkgs []string) error {
-	pkgs = uniqueSorted(pkgs)
-	if len(pkgs) == 0 {
-		return nil
-	}
-	if _, err := runMutating(ctx, a.Runner, "apt-get", "update"); err != nil {
-		return fmt.Errorf("apt update: %w", err)
-	}
-	args := append([]string{"install", "-y"}, pkgs...)
-	if _, err := runMutating(ctx, a.Runner, "apt-get", args...); err != nil {
-		return fmt.Errorf("apt install %v: %w", pkgs, err)
-	}
-	return nil
-}
-
 // Absent removes packages.
 func (a *Apt) Absent(ctx context.Context, pkgs []string) error {
 	pkgs = uniqueSorted(pkgs)
@@ -82,19 +63,6 @@ type Dnf struct {
 // NewDnf returns a Dnf backend using the real command runner.
 func NewDnf() *Dnf {
 	return &Dnf{Runner: ExecRunner{}}
-}
-
-// Present installs packages idempotently.
-func (d *Dnf) Present(ctx context.Context, pkgs []string) error {
-	pkgs = uniqueSorted(pkgs)
-	if len(pkgs) == 0 {
-		return nil
-	}
-	args := append([]string{"install", "-y"}, pkgs...)
-	if _, err := runMutating(ctx, d.Runner, "dnf", args...); err != nil {
-		return fmt.Errorf("dnf install %v: %w", pkgs, err)
-	}
-	return nil
 }
 
 // Absent removes packages.

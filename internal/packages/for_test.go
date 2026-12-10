@@ -23,14 +23,10 @@ func TestFor_dnf(t *testing.T) {
 
 func TestFor_unknown(t *testing.T) {
 	b := packages.For("unknown")
-	err := b.Present(context.Background(), []string{"x"})
+	err := b.Absent(context.Background(), []string{"x"})
 	require.Error(t, err)
 	require.Contains(t, err.Error(), "no supported package backend")
 	require.Contains(t, err.Error(), "unknown")
-
-	err = b.Absent(context.Background(), []string{"x"})
-	require.Error(t, err)
-	require.Contains(t, err.Error(), "no supported package backend")
 
 	ok, err := b.IsInstalled(context.Background(), "x")
 	require.Error(t, err)
@@ -50,7 +46,7 @@ func TestFor_auto_fallbackOnError(t *testing.T) {
 	packages.AutoBackend = func() (string, error) { return "", errTest }
 	defer func() { packages.AutoBackend = old }()
 	b := packages.For("auto")
-	err := b.Present(context.Background(), []string{"x"})
+	err := b.Absent(context.Background(), []string{"x"})
 	require.Error(t, err, "failed auto-resolution must fail loudly, not silently no-op")
 	require.Contains(t, err.Error(), "no supported package backend")
 }

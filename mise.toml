@@ -7,6 +7,9 @@ go = '1.27'
 "golangci-lint" = '2.14'
 ## https://github.com/securego/gosec/releases
 "aqua:securego/gosec" = '2'
+## https://pkg.go.dev/golang.org/x/tools
+"go:golang.org/x/tools/cmd/deadcode" = "latest"
+
 
 [tasks."build"]
 run = [

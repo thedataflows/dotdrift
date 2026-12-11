@@ -32,6 +32,13 @@ func TestRender_planReport_golden(t *testing.T) {
 	requireGoldenSub(t, "plan-report.golden", buf.String(), map[string]string{profileDir: "$PROFILE"})
 }
 
+func TestRender_planReport_golden_repoUnderHome(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	require.NoError(t, err)
+	t.Setenv("HOME", filepath.Dir(repoRoot))
+	TestRender_planReport_golden(t)
+}
+
 func TestRender_diff_golden(t *testing.T) {
 	dir, plan := diffFixture(t)
 	area := NewReadsArea(ReadsDeps{}.WithDefaults())

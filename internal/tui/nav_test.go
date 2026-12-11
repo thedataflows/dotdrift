@@ -66,6 +66,14 @@ func TestNav_flatModuleList(t *testing.T) {
 	requireGolden(t, "nav-flat.golden", c.View().Content, subs)
 }
 
+func TestNav_flatModuleList_repoUnderHome(t *testing.T) {
+	repoRoot, err := filepath.Abs(filepath.Join("..", ".."))
+	require.NoError(t, err)
+	t.Setenv("HOME", filepath.Dir(repoRoot))
+	subs, c := navShell(t, "resolve")
+	requireGolden(t, "nav-flat.golden", c.View().Content, subs)
+}
+
 func TestNav_expandedModuleShowsOverlayChildren(t *testing.T) {
 	subs, c := navShell(t, "resolve")
 	c = cpress(c, "l")

@@ -2,6 +2,8 @@
 
 ## 2026-12-11
 
+* **Fix (CI, issue [0175](issues/0175-ci-golden-tests-fail-when-repo-under-home.md))**: Fixed five GitHub Actions `test` job golden failures (`TestRender_planReport_golden`, `TestNav_flatModuleList`, `TestNav_expandedModuleShowsOverlayChildren`, `TestNav_dirtyMarkersPerFile`, `TestNav_failedModuleGreyedOut`) caused by the runner checkout (`/home/runner/work/dotdrift/dotdrift`) living under `HOME` (`/home/runner`). `requireGoldenSub` (`internal/service/reads_test.go`) and `requireGolden` (`internal/tui/helpers_test.go`) now also substitute `executil.ShortenHome(from)` when it differs from `from`, and regression tests (`TestRender_planReport_golden_repoUnderHome`, `TestNav_flatModuleList_repoUnderHome`) cover repo-under-`HOME` runs locally. Gates: `go test -mod=vendor -race ./...` (default `HOME` and `HOME=/mnt/linux2/dev`) and `go vet -mod=vendor ./...` pass.
+
 * **Fix (CI, issue [0174](issues/0174-ci-lint-ineffassign-and-services-test-race.md))**: Fixed both GitHub Actions CI failures reproduced with `act`. Removed the ineffectual `absFull := full` initialization in `drift.CheckConfD` (`internal/drift/confd.go`) so `golangci-lint` (`ineffassign`) and `gosec` pass in `act -j lint`. Added a `sync.Mutex` around `calls` in `TestCheck_services` (`internal/drift/services_test.go`) because `drift.Check` runs service probes concurrently across worker goroutines, fixing the `go test -race ./...` failure in `act -j test`. Gates: `act -j lint` (0 golangci-lint issues, 0 gosec issues), `act -j test` (`go test -race ./...` and `go vet ./...`), and `go test -mod=vendor -race -count=5 ./...` all pass.
 
 ## 2026-12-10

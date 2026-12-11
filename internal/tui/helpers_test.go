@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/stretchr/testify/require"
+	"github.com/thedataflows/dotdrift/internal/executil"
 )
 
 var updateGoldens = flag.Bool("update", false, "rewrite golden files with actual render output")
@@ -28,6 +29,9 @@ func requireGolden(t *testing.T, name, got string, subs map[string]string) {
 			got = strings.Replace(got, "…/"+filepath.Base(from), to, 1)
 		}
 		got = strings.ReplaceAll(got, from, to)
+		if short := executil.ShortenHome(from); short != from {
+			got = strings.ReplaceAll(got, short, to)
+		}
 	}
 	// Viewport padding trails every line; its width depends on substituted
 	// path lengths, so trailing spaces are normalized away.

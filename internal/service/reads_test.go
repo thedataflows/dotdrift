@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"github.com/thedataflows/dotdrift/internal/drift"
+	"github.com/thedataflows/dotdrift/internal/executil"
 	"github.com/thedataflows/dotdrift/internal/facts"
 	"github.com/thedataflows/dotdrift/internal/profile"
 	"github.com/thedataflows/dotdrift/internal/resolve"
@@ -32,6 +33,9 @@ func requireGoldenSub(t *testing.T, name, got string, subs map[string]string) {
 	t.Helper()
 	for from, to := range subs {
 		got = strings.ReplaceAll(got, from, to)
+		if short := executil.ShortenHome(from); short != from {
+			got = strings.ReplaceAll(got, short, to)
+		}
 	}
 	path := filepath.Join("testdata", "golden", name)
 	if *updateGoldens {

@@ -43,10 +43,8 @@ func CheckConfD(plan *resolve.Plan, dir string, extraManaged []string) []Finding
 			continue
 		}
 		full := filepath.Join(dir, e.Name())
-		absFull := full
-		if abs, err := filepath.Abs(full); err == nil {
-			absFull = abs
-		} else {
+		absFull, err := filepath.Abs(full)
+		if err != nil {
 			absFull = filepath.Clean(full)
 		}
 		f := Finding{Section: "tools", Item: executil.ShortenHomeWith(absFull, home), Status: Unmanaged,

@@ -3,6 +3,7 @@ package drift_test
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -26,9 +27,12 @@ func TestCheck_services(t *testing.T) {
 		resolve.ServiceEntry{Name: "agent", Module: "svc", Scope: "user", Spec: profile.ServiceSpec{Command: "/bin/agent", State: "running", Enabled: enabled}},
 	)
 	pr := fakeProbes()
+	var mu sync.Mutex
 	var calls []string
 	pr.Run = func(_ context.Context, name string, args ...string) (string, error) {
+		mu.Lock()
 		calls = append(calls, name+" "+args[len(args)-1])
+		mu.Unlock()
 		verb := args[len(args)-2]
 		switch verb {
 		case "is-enabled":

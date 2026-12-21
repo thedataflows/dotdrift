@@ -404,6 +404,34 @@ func TestOnboard_mergeKeepsExistingEntries(t *testing.T) {
 	require.Contains(t, content, `"bash"`)
 }
 
+// Issue 0176: every module.toml onboard writes ends in a newline — fresh,
+// merged (the last section replaced), and merged over a file that lacked one.
+func TestOnboard_moduleTOMLEndsInNewline(t *testing.T) {
+	home := t.TempDir()
+	profile := t.TempDir()
+	isolateState(t)
+	require.NoError(t, writeFile(filepath.Join(home, ".bashrc"), "a"))
+	require.NoError(t, writeFile(filepath.Join(home, ".vimrc"), "b"))
+	path := filepath.Join(profile, "modules", "mix", "module.toml")
+	o := &onboard.Onboard{Mise: &misetest.FakeRunner{}}
+
+	require.NoError(t, o.Run(onboard.Options{ProfileRoot: profile, Paths: []string{"~/.bashrc"}, Module: "mix", Home: home}))
+	content, err := readFile(path)
+	require.NoError(t, err)
+	require.True(t, strings.HasSuffix(content, "\n"), "fresh write: %q", content)
+
+	require.NoError(t, o.Run(onboard.Options{ProfileRoot: profile, Paths: []string{"~/.vimrc"}, Module: "mix", Home: home}))
+	content, err = readFile(path)
+	require.NoError(t, err)
+	require.True(t, strings.HasSuffix(content, "\n"), "merge write: %q", content)
+
+	require.NoError(t, writeFile(path, `scope = "system"`))
+	require.NoError(t, o.Run(onboard.Options{ProfileRoot: profile, Paths: []string{"~/.bashrc"}, Module: "mix", Home: home}))
+	content, err = readFile(path)
+	require.NoError(t, err)
+	require.True(t, strings.HasSuffix(content, "\n"), "merge over a file without a final newline: %q", content)
+}
+
 // Re-onboarding preserves sections onboard does not manage (scope, hooks):
 // they pass through verbatim while [dotfiles] is merged.
 func TestOnboard_mergePreservesOtherSections(t *testing.T) {

@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-12-21
+
+* **Fix (onboard, tomlsplice, state, issue [0176](issues/0176-written-text-files-miss-final-newline.md))**: `dotdrift onboard` wrote `module.toml` without a final newline on a merge. Cause: `tomlsplice.Splice` lost the final empty line when it replaced the last section or appended a family after it; `joinLines` now adds the newline back when the input had one. `onboard.mergeModuleTOML` also adds a missing final newline at the write boundary, which repairs files written by the bug. `state.FileStore.Save` now ends the state JSON with a newline. All other text file writes were audited (ast-grep + graft) and already end in a newline; byte copies are unchanged. TDD: 3 tests failed first (`TestSplice_keepsFinalNewline`, `TestOnboard_moduleTOMLEndsInNewline`, `TestState_saveEndsInNewline`). Gates: `go test ./...`, `go vet ./...`.
+
 ## 2026-12-11
 
 * **Fix (CI, issue [0175](issues/0175-ci-golden-tests-fail-when-repo-under-home.md))**: Fixed five GitHub Actions `test` job golden failures (`TestRender_planReport_golden`, `TestNav_flatModuleList`, `TestNav_expandedModuleShowsOverlayChildren`, `TestNav_dirtyMarkersPerFile`, `TestNav_failedModuleGreyedOut`) caused by the runner checkout (`/home/runner/work/dotdrift/dotdrift`) living under `HOME` (`/home/runner`). `requireGoldenSub` (`internal/service/reads_test.go`) and `requireGolden` (`internal/tui/helpers_test.go`) now also substitute `executil.ShortenHome(from)` when it differs from `from`, and regression tests (`TestRender_planReport_golden_repoUnderHome`, `TestNav_flatModuleList_repoUnderHome`) cover repo-under-`HOME` runs locally. Gates: `go test -mod=vendor -race ./...` (default `HOME` and `HOME=/mnt/linux2/dev`) and `go vet -mod=vendor ./...` pass.

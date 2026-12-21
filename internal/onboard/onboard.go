@@ -734,6 +734,10 @@ func mergeModuleTOML(moduleDir string, cfg moduleConfig) error {
 	if err != nil {
 		return err
 	}
+	// The splice keeps a missing final newline; the write boundary adds it (0176).
+	if out != "" && !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
 	return os.WriteFile(path, []byte(out), 0o644)
 }
 

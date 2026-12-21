@@ -21,6 +21,15 @@ func TestState_roundTrip(t *testing.T) {
 	require.Equal(t, "tools", loaded.LastCompleted)
 }
 
+// Issue 0176: the state file is text and ends in a newline.
+func TestState_saveEndsInNewline(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	require.NoError(t, state.NewFileStore(path).Save(&state.State{LastCompleted: "tools"}))
+	data, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.True(t, strings.HasSuffix(string(data), "\n"), "state file: %q", data)
+}
+
 func TestState_loadMissingReturnsFresh(t *testing.T) {
 	dir := t.TempDir()
 	store := state.NewFileStore(filepath.Join(dir, "missing", "state.json"))

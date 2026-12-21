@@ -185,6 +185,19 @@ func TestSplice_newAndRemovedFamilies(t *testing.T) {
 	require.Equal(t, wantSection(t, fixtureDoc, "[packages]"), wantSection(t, out, "[packages]"))
 }
 
+// Issue 0176: a document that ends in a newline still ends in one when the
+// splice replaces its last section or appends a fresh family after it.
+func TestSplice_keepsFinalNewline(t *testing.T) {
+	replaced := tomlsplice.Splice(fixtureDoc, map[string]string{"smb": "[smb]\ngroup = \"x\"\n"})
+	require.True(t, strings.HasSuffix(replaced, "\n"), "replaced last section: %q", replaced)
+
+	appended := tomlsplice.Splice("id = \"x\"\n", map[string]string{"dotfiles": "[dotfiles]\n\"~/.a\" = { source = \"a\" }\n"})
+	require.Equal(t, "id = \"x\"\n\n[dotfiles]\n\"~/.a\" = { source = \"a\" }\n", appended)
+
+	untouched := tomlsplice.Splice("id = \"x\"", map[string]string{"tools": ""})
+	require.Equal(t, "id = \"x\"", untouched, "no final newline before, none after")
+}
+
 func TestSplit_headerGrammar(t *testing.T) {
 	// The preamble, every section's family, and multi-line awareness.
 	secs := tomlsplice.Split(fixtureDoc)

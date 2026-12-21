@@ -162,6 +162,7 @@ func (fs *FileStore) Save(s *State) error {
 	if err != nil {
 		return fmt.Errorf("encode state: %w", err)
 	}
+	data = append(data, '\n')
 
 	tmp, err := os.CreateTemp(filepath.Dir(fs.Path), filepath.Base(fs.Path)+".tmp.")
 	if err != nil {

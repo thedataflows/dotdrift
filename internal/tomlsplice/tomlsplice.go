@@ -300,5 +300,10 @@ func joinLines(lines []string, hadFinalNewline bool) string {
 	if len(lines) == 0 {
 		return ""
 	}
+	// The final empty line lives in the last section; a replaced or appended
+	// last block drops it.
+	if hadFinalNewline && lines[len(lines)-1] != "" {
+		lines = append(lines, "")
+	}
 	return strings.Join(lines, "\n")
 }

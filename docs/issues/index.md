@@ -163,4 +163,3 @@ use, plus emergent features and chores. Planned work lives in
 | [0173](0173-isolate-mise-config-discovery.md) | Ancestor mise.toml files do not merge into step configs | done | high |
 | [0174](0174-ci-lint-ineffassign-and-services-test-race.md) | CI lint ineffassign and drift services test data race | done | medium |
 | [0175](0175-ci-golden-tests-fail-when-repo-under-home.md) | CI golden tests fail when repo checkout lives under HOME | done | medium |
-| [0176](0176-written-text-files-miss-final-newline.md) | Written text files miss the final newline | done | medium |

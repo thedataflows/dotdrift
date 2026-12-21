@@ -2,7 +2,7 @@
 
 ## 2026-12-21
 
-* **Fix (onboard, tomlsplice, state, issue [0176](issues/0176-written-text-files-miss-final-newline.md))**: `dotdrift onboard` wrote `module.toml` without a final newline on a merge. Cause: `tomlsplice.Splice` lost the final empty line when it replaced the last section or appended a family after it; `joinLines` now adds the newline back when the input had one. `onboard.mergeModuleTOML` also adds a missing final newline at the write boundary, which repairs files written by the bug. `state.FileStore.Save` now ends the state JSON with a newline. All other text file writes were audited (ast-grep + graft) and already end in a newline; byte copies are unchanged. TDD: 3 tests failed first (`TestSplice_keepsFinalNewline`, `TestOnboard_moduleTOMLEndsInNewline`, `TestState_saveEndsInNewline`). Gates: `go test ./...`, `go vet ./...`.
+* **Fix (onboard, tomlsplice, state, issue 0176, done and deleted; commits e34b978, 48116d5)**: `dotdrift onboard` wrote `module.toml` without a final newline on a merge. Cause: `tomlsplice.Splice` lost the final empty line when it replaced the last section or appended a family after it; `joinLines` now adds the newline back when the input had one. `onboard.mergeModuleTOML` also adds a missing final newline at the write boundary, which repairs files written by the bug. `state.FileStore.Save` now ends the state JSON with a newline. All other text file writes were audited (ast-grep + graft) and already end in a newline; byte copies are unchanged. TDD: 3 tests failed first (`TestSplice_keepsFinalNewline`, `TestOnboard_moduleTOMLEndsInNewline`, `TestState_saveEndsInNewline`). Gates: `go test ./...`, `go vet ./...`.
 
 ## 2026-12-11
 

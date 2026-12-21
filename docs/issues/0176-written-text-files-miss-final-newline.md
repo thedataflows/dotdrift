@@ -15,7 +15,7 @@ timestamp: 2026-12-21T00:00:00Z
 - **Assignee**: lead
 - **Related**: [0086](0086-module-toml-save-trailing-newline.md)
 - **Related code**: [`internal/tomlsplice/tomlsplice.go`](../../internal/tomlsplice/tomlsplice.go), [`internal/onboard/onboard.go`](../../internal/onboard/onboard.go), [`internal/state/state.go`](../../internal/state/state.go)
-- **Closing commits**: none
+- **Closing commits**: e34b978
 
 ## Summary
 

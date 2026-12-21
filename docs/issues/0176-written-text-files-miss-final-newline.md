@@ -55,6 +55,15 @@ changed.
   also over a file that had none
 - [x] The state file ends in a newline
 
+## Verification
+
+- RED: the three new tests, run against the pre-fix code (`e34b978^` in a
+  temporary worktree) with `go test -count=1`, fail:
+  `TestSplice_keepsFinalNewline`, `TestOnboard_moduleTOMLEndsInNewline`,
+  `TestState_saveEndsInNewline`.
+- GREEN: the same tests pass on `e34b978`; `go test -count=1 ./...` gives
+  21 packages `ok`, 0 `FAIL`; `go vet ./...` exit 0; `gofmt -l` clean.
+
 ## Out of Scope
 
 - Byte copies of user files and embedded plugin files.
